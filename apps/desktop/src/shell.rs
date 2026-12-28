@@ -1102,12 +1102,16 @@ fn wallet_section(ui: &mut Ui, t: &Theme, pending: i64, currency: i32, actions: 
 /// The logo is the app's menu, like Steam's "Steam" menu. Only the logo,
 /// with no name beside it.
 fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
-    let (rect, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
-    // The theme's icon button look behind the logo.
+    // A compact brand lockup; the mark is still the clickable application menu.
+    let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 42.0), Sense::click());
+    let mark = Rect::from_min_size(rect.left_top() + vec2(2.0, 7.0), vec2(28.0, 28.0));
     let c = &t.components.icon_button;
-    w::paint_box(ui, t, rect, c, &t.look(c, w::interact(ui, &resp, false)), 0.0);
-    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), vec2(26.0, 26.0))));
-    w::logo(&mut c, t, 26.0);
+    w::paint_box(ui, t, mark, c, &t.look(c, w::interact(ui, &resp, false)), 0.0);
+    let mut logo = ui.new_child(egui::UiBuilder::new().max_rect(mark.shrink(1.0)));
+    w::logo(&mut logo, t, 26.0);
+    let painter = ui.painter();
+    painter.text(rect.left_top() + vec2(39.0, 15.0), Align2::LEFT_CENTER, "BLACKSITE", t.typography.body_m.font(), t.text);
+    painter.text(rect.left_top() + vec2(39.0, 29.0), Align2::LEFT_CENTER, "DIVISION 09", t.typography.caption.font(), t.text_dim);
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.name.as_str());
     egui::Popup::menu(&resp).width(300.0).show(|ui| {
         let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();

@@ -85,7 +85,7 @@ fn builtin_assets(id: &str) -> Assets {
     Assets(Some(Arc::new(map)))
 }
 
-/// The default theme ("SteamInRust").
+/// The default theme ("BLACKSITE / Division 09").
 pub fn default_theme() -> Theme {
     static DEFAULT: OnceLock<Theme> = OnceLock::new();
     DEFAULT.get_or_init(|| builtin(DEFAULT_ID).expect("the default theme is built in and valid")).clone()
