@@ -122,7 +122,8 @@ pub fn builtins() -> Vec<Theme> {
 /// it names (see [`load_dir`]).
 pub fn parse(text: &str) -> Result<Theme, String> {
     let own: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
-    let parent = own.get("extends").and_then(|v| v.as_str()).unwrap_or(DEFAULT_ID).to_string();
+    let fallback = if own.get("id").and_then(|v| v.as_str()) == Some(LEGACY_ID) { LEGACY_ID } else { DEFAULT_ID };
+    let parent = own.get("extends").and_then(|v| v.as_str()).unwrap_or(fallback).to_string();
     for key in ["id", "name"] {
         if !own.get(key).is_some_and(|v| v.as_str().is_some_and(|s| !s.trim().is_empty())) {
             return Err(format!("a theme needs its own `{key}`"));
