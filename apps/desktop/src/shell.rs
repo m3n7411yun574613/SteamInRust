@@ -1214,7 +1214,15 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
     } else if app.search_sel.is_some_and(|i| i >= rows.len()) {
         app.search_sel = Some(rows.len() - 1);
     }
-    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| app.search_sel.or_else(|| rows.len().checked_sub(1)));
+    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| {
+        app.search_sel.or_else(|| {
+            if command_mode {
+                (!rows.is_empty()).then_some(0)
+            } else {
+                rows.len().checked_sub(1)
+            }
+        })
+    });
     let pad = t.padding_of(&t.components.menu_item).x;
     let area = egui::Area::new(egui::Id::unique("global-search"))
         .order(egui::Order::Foreground)
