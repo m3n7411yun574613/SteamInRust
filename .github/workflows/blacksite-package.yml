@@ -30,7 +30,7 @@ jobs:
       - name: Put MinGW on PATH
         shell: pwsh
         run: |
-          echo "${{ steps.msys2.outputs.msys2-location }}\\mingw64\\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          echo "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           echo "CMAKE_GENERATOR=Ninja" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - run: rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
@@ -39,7 +39,7 @@ jobs:
       - name: Package
         shell: pwsh
         env:
-          SIR_MINGW32: ${{ steps.msys2.outputs.msys2-location }}\\mingw32\\bin
+          SIR_MINGW32: ${{ steps.msys2.outputs.msys2-location }}\mingw32\bin
         run: cargo xtask package
 
       - uses: actions/upload-artifact@v4
