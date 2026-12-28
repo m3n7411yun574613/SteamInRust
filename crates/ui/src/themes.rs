@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 /// The theme new users get.
-pub const DEFAULT_ID: &str = "steaminrust";
+pub const DEFAULT_ID: &str = "blacksite";
+pub const LEGACY_ID: &str = "steaminrust";
 
 /// The built-in theme laid out and colored like the official client.
 pub const CLIENT_ID: &str = "client";
@@ -28,7 +29,15 @@ struct Builtin {
 }
 
 const BUILTINS: &[Builtin] = &[
-    Builtin { id: "steaminrust", files: &[("theme.toml", include_bytes!("../themes/steaminrust/theme.toml"))] },
+    Builtin {
+        id: DEFAULT_ID,
+        files: &[
+            ("theme.toml", include_bytes!("../themes/blacksite/theme.toml")),
+            ("images/mark.svg", include_bytes!("../themes/blacksite/images/mark.svg")),
+            ("preview.svg", include_bytes!("../themes/blacksite/preview.svg")),
+        ],
+    },
+    Builtin { id: LEGACY_ID, files: &[("theme.toml", include_bytes!("../themes/steaminrust/theme.toml"))] },
     Builtin { id: CLIENT_ID, files: &[("theme.toml", include_bytes!("../themes/client/theme.toml"))] },
 ];
 
@@ -45,10 +54,9 @@ fn builtin_text(id: &str) -> Option<&'static str> {
 fn resolved_table(id: &str, depth: usize) -> Result<toml::Table, String> {
     let text = builtin_text(id).ok_or_else(|| format!("no built-in theme {id:?}"))?;
     let own: toml::Table = toml::from_str(text).map_err(|e| format!("built-in theme {id}: {e}"))?;
-    if id == DEFAULT_ID {
+    let Some(parent) = own.get("extends").and_then(|v| v.as_str()).map(str::to_owned) else {
         return Ok(own);
-    }
-    let parent = own.get("extends").and_then(|v| v.as_str()).unwrap_or(DEFAULT_ID).to_string();
+    };
     if depth > 8 || parent == id {
         return Err(format!("theme {id:?} extends itself"));
     }
@@ -328,7 +336,7 @@ impl LegacyTheme {
     /// The theme package that matches, keeping the user's changes.
     pub fn to_choice(&self) -> ThemeChoice {
         let id = match self.name.as_str() {
-            "SteamInRust" | "Midnight" | "Aurora" | "Classic" | "OLED" | "Daylight" => DEFAULT_ID,
+            "SteamInRust" | "Midnight" | "Aurora" | "Classic" | "OLED" | "Daylight" => LEGACY_ID,
             _ => DEFAULT_ID,
         };
         let mut t = resolve(&ThemeChoice { id: id.into(), ..Default::default() });
@@ -534,8 +542,8 @@ mod tests {
         assert_eq!(back.radius_small, 4);
         assert_eq!(choice.areas, None);
         // Saved settings from before theme packages fall back to the default theme.
-        let old = LegacyTheme { name: "Aurora".into(), accent: builtin(DEFAULT_ID).unwrap().accent, accent_2: Color32::TRANSPARENT, radius: 0 };
-        assert_eq!(old.to_choice(), ThemeChoice { id: DEFAULT_ID.into(), ..Default::default() });
+        let old = LegacyTheme { name: "Aurora".into(), accent: builtin(LEGACY_ID).unwrap().accent, accent_2: Color32::TRANSPARENT, radius: 0 };
+        assert_eq!(old.to_choice(), ThemeChoice { id: LEGACY_ID.into(), ..Default::default() });
     }
 }
 
