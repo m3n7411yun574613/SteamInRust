@@ -149,16 +149,16 @@ impl Extension for Operations {
                 ui.add_space(theme.spacing.lg);
                 w::section(ui, &theme, &t!("Resource usage"), None);
                 ui.add_space(theme.spacing.xs);
-                ui.horizontal_wrapped(|ui| {
+                ui.columns(2, |columns| {
                     Self::metric(
-                        ui,
+                        &mut columns[0],
                         &theme,
                         &t!("Private bytes"),
                         &private,
                         &t!("Memory committed to this process"),
                     );
                     Self::metric(
-                        ui,
+                        &mut columns[1],
                         &theme,
                         &t!("Working set"),
                         &working,
