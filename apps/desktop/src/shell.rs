@@ -1210,7 +1210,7 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
             (t!("Screenshots"), icons::IMAGE, crate::builtin::screenshots::PAGE, &["captures", "images"][..]),
             (t!("Support"), icons::INFO, "support", &["help", "faq"][..]),
             (t!("Workshop"), icons::WRENCH, "workshop", &["mods", "addons"][..]),
-            (t!("Broadcast"), icons::VIDEO, "broadcast", &["stream", "live"][..]),
+            (t!("Broadcast"), icons::PLAY, "broadcast", &["stream", "live"][..]),
             (t!("Plugins"), icons::PLUGS, "settings", &["extensions"][..]),
         ];
         for (label, icon, page, aliases) in commands {
