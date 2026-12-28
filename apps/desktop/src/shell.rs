@@ -1174,7 +1174,7 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
     };
     // A row carries its section, icon, label, optional store item and action.
     let mut rows: Vec<(&'static str, &'static str, String, Option<store::Item>, Action)> = Vec::new();
-    let mut nothing_here = false;
+    let nothing_here;
     if command_mode {
         let commands = [
             (t!("Library"), icons::BOOKS, "library"),
