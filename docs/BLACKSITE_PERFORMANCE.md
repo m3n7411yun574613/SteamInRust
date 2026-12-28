@@ -5,7 +5,7 @@
 
 ## Measurement status
 
-<badge>Current branch baseline: NOT MEASURED</badge>
+**Current branch baseline: NOT MEASURED.**
 
 No fresh performance run was executed during the remote GitHub audit. No local Windows process, release executable or profiler was available. Therefore this document does not claim a current BLACKSITE RAM, CPU or startup result.
 
