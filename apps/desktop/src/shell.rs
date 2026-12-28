@@ -1174,6 +1174,7 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
     };
     // A row carries its section, icon, label, optional store item and action.
     let mut rows: Vec<(&'static str, &'static str, String, Option<store::Item>, Action)> = Vec::new();
+    let mut nothing_here = false;
     if command_mode {
         let commands = [
             (t!("Library"), icons::BOOKS, "library"),
@@ -1191,6 +1192,7 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
                 rows.push(("Commands", icon, label.to_string(), None, Action::Navigate { page: page.into(), arg: None }));
             }
         }
+        nothing_here = rows.is_empty();
     } else {
         for e in crate::builtin::entries(&app.state, &app.local).into_iter().filter(|e| e.name.to_lowercase().contains(&q)).take(5) {
             rows.push((t!("Your games"), icons::CONTROLLER, e.name.to_string(), None, Action::Navigate { page: "library".into(), arg: Some(e.app_id.to_string()) }));
@@ -1198,13 +1200,13 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
         for p in app.state.friend_list().into_iter().filter(|p| p.name.to_lowercase().contains(&q)).take(4) {
             rows.push((t!("Friends"), icons::USER, p.name.clone(), None, Action::OpenChat(p.steam_id)));
         }
+        nothing_here = rows.is_empty() && games.is_empty() && !loading;
         for g in games.into_iter().take(5) {
             let open = Action::Navigate { page: "store".into(), arg: Some(format!("app:{}", g.app_id)) };
             rows.push((t!("Store"), icons::STORE, g.name.clone(), Some(g), open));
         }
         rows.push((t!("Store"), icons::SEARCH, t!("Search the store for “{q}”", q = app.search.trim()).to_string(), None, Action::Navigate { page: "store".into(), arg: Some(format!("search:{}", app.search.trim())) }));
     }
-    let nothing_here = rows.is_empty() && (command_mode || (!loading && games.is_empty()));
     // The arrow keys move a selection through the rows; Enter opens it.
     if rows.is_empty() {
         app.search_sel = None;
