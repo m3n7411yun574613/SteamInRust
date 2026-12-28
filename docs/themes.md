@@ -81,7 +81,7 @@ name = "My Theme"
 author = "Your name"
 version = "1.0.0"          # your theme's own version
 preview = "preview.png"    # optional
-extends = "classic"        # optional: start from a built-in theme
+extends = "blacksite"       # optional: start from the fork's default theme
 
 [tokens]
 accent = "#FF7A45"
