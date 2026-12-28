@@ -11,3 +11,10 @@ Significant project changes only. This is a project-specific log; upstream relea
 - Recorded that current-branch performance has not yet been freshly measured; 0.21.0 benchmark values remain historical reference only.
 - Added continuity documentation: master plan, handoff, architecture map, decisions and performance ledger.
 - No application runtime code changed in this documentation stage.
+## 2026-12-28 — Command palette expansion
+
+- Added local aliases for common destinations (games, queue, updates, diagnostics, memory, preferences, mods, captures, and more).
+- Added direct navigation entries for Workshop, Broadcast, and Plugins.
+- Added focused tests for command-name and alias matching.
+- Command lookup remains local-only; it does not issue network requests.
+- Validation is pending on the final batch commit; an earlier CI run was cancelled when a follow-up correction superseded its commit.

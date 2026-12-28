@@ -1,39 +1,33 @@
 # BLACKSITE — Session Handoff
 
-**Updated:** 2026-12-28  
-**Repository:** `m3n7411yun574613/SteamInRust`  
-**Active branch:** `blacksite/experimental-client`  
-**Base branch:** `main` (do not modify directly)
+**Updated:** 2026-12-28
+**Repository:** m3n7411yun574613/SteamInRust
+**Branch:** blacksite/experimental-client
+**Base:** `main` — do not modify directly.
 
-## Current verified state
+## Current state
 
-- Branch HEAD before this batch: `d27fa029a5808cc04e956320b3f60961119cfcda`.
-- PR #1 remains open; base is `main`; all work stays on the active feature branch.
-- Latest CI run observed: `52340595134` for `d27fa029a5808cc04e956320b3f60961119cfcda`. PR-title check passed; Windows test job was in progress; macOS job queued. No successful build/test/package is claimed.
-- No local checkout, compiler, Windows runtime, or performance profiler is available in this session. Runtime behavior and memory claims remain unverified.
+- HEAD before this handoff update: cd690cdd4bd3c5e6bf7a1577ee48796a15b7632c.
+- PR #1 is open and targets the fork's `main`.
+- The current code batch expands the `>` command palette with local aliases and direct Workshop, Broadcast, and Plugins navigation. Focused command-matching tests were added.
+- The CI run for the preceding code commit was cancelled after a follow-up icon correction superseded it. The current HEAD has not yet been validated by a completed workflow.
+- No local checkout, compiler, Windows runtime, or performance profiler is available in this session. Do not claim a build, UI test, or performance result.
 
-## Product direction and constraints
+## Product constraints
 
 - Native Rust desktop client; no Electron/Chromium.
-- Preserve Steam compatibility and existing features. Keep internal executable/DLL names and the existing Windows install directory where required for upgrade compatibility.
-- BLACKSITE visual identity is in progress; branding edits are not a substitute for core product functionality.
-- COMMS / Discord remains research-only pending ToS, protocol, and license review.
-- Performance targets must be measured on a known machine; historical `docs/benchmarks.md` data is not a BLACKSITE branch baseline.
+- Preserve existing Steam features, compatibility, internal executable/DLL names, and the existing install directory where required for upgrade safety.
+- COMMS / Discord remains research-only pending policy, protocol, and license review.
+- Treat Zero Idle and low-memory goals as targets until measured on a known machine.
 
-## Implemented / present on this branch
+## Next work
 
-- BLACKSITE theme and brand assets, shell lockup, Operations diagnostics page, library behavior improvements, PICS parser fixes, Windows package workflow, and project design/architecture documents.
-- Command palette is opened through the existing global search and `>` prefix; Ctrl+K focuses search. It currently navigates locally and performs no network lookup.
-- New feature specifications in `docs/blacksite-design-system.md` are not automatically implemented features.
+1. Validate the latest head in CI and fix only concrete failures from job logs.
+2. Continue with the next cohesive functional slice in Library and Downloads, not more cosmetic renames.
+3. Add focused regression tests alongside behavior changes.
+4. Verify Windows installer and portable ZIP artifacts from a successful package job.
+5. Record real idle/active CPU and memory measurements.
 
-## Next execution order
+## Verification discipline
 
-1. Finish CI validation and fix concrete compiler/test failures from logs, not guesses.
-2. Ship focused functional slices in batches: Command Center, Library, Downloads.
-3. Add focused regression tests with each behavior change.
-4. Verify Windows installer/portable artifacts from a successful workflow.
-5. Establish actual idle/active CPU and memory measurements before claiming Zero Idle or low-memory results.
-
-## Verification rule
-
-Record exact HEAD SHA, workflow run IDs, completed checks, artifact links, and unresolved blockers after each major batch. Never mark queued/in-progress as passed.
+Record the exact HEAD SHA, workflow run IDs, completed checks, artifact links, and unresolved blockers after each major batch. Queued, cancelled, or in-progress jobs are not passes.
