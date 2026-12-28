@@ -83,7 +83,8 @@ jobs:
   # the workflow run for trying changes before a release. Not an update:
   # installed copies only update from published releases.
   preview:
-    if: github.event_name == 'push'
+    # Also package PR builds so the portable ZIP and setup EXE can be tried before merging.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     needs: test
     runs-on: windows-latest
     steps:
