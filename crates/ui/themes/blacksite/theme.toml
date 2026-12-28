@@ -1,0 +1,530 @@
+# BLACKSITE — Division 09
+# A private, editorial game library. Built on the original theme schema.
+format = 1
+id = "blacksite"
+name = "BLACKSITE / Division 09"
+author = "BLACKSITE Project"
+version = "0.1.0"
+extends = "steaminrust"
+preview = "preview.svg"
+
+[tokens]
+dark = true
+bg = "#090B0E"
+chrome = "#080A0C"
+surface = "#14181B"
+surface_hover = "#202629"
+raised = "#101417"
+tertiary = "#0D1114"
+border = "#2A3033"
+text = "#E8E5DE"
+text_dim = "#98968F"
+text_faint = "#606568"
+accent = "#B9B2A5"
+accent_2 = "#673B43"
+on_accent = "#101214"
+play = "#A5B49A"
+online = "#9BAF9D"
+in_game = "#A5B49A"
+away = "#C4A87C"
+danger = "#B96C68"
+price = "#E8E5DE"
+price_new = "#B5C4A8"
+price_old = "#85827B"
+discount = "#673B43"
+discount_text = "#F0ECE5"
+radius = 3
+radius_small = 2
+
+[backgrounds]
+page = "#0B0D10"
+store = { linear = ["#151A1D", "#0A0C0F"], end = 0.96 }
+library = { radial = ["#242A2B", "#0B0D10"], center = [190, 30], end = 0.84 }
+community = "#0B0D10"
+profile = "#0B0D10"
+downloads = "#0B0D10"
+
+[overlays]
+light = ["#E8E5DE08", "#E8E5DE12", "#E8E5DE20", "#E8E5DE32", "#E8E5DE4A"]
+dark = ["#05060738", "#05060770", "#050607A8", "#050607D8"]
+
+[spacing]
+xs = 5
+sm = 9
+md = 14
+lg = 19
+xl = 27
+item = 10
+card = 24
+
+[typography]
+heading_l = { size = 29, weight = "bold" }
+heading_m = { size = 22, weight = "semibold" }
+heading_s = { size = 17, weight = "semibold" }
+body_l = { size = 15, weight = "regular" }
+body_m = { size = 13.5, weight = "regular" }
+body_s = { size = 11.5, weight = "regular" }
+button = { size = 13.5, weight = "semibold" }
+button_large = { size = 16, weight = "semibold" }
+section = { size = 13.5, weight = "semibold" }
+tab = { size = 13, weight = "medium" }
+caption = { size = 10, weight = "semibold" }
+menu = { size = 13, weight = "regular" }
+price = { size = 17, weight = "semibold" }
+
+[images]
+logo = "images/mark.svg"
+
+[layout]
+top_bar_height = 66
+page_bar = true
+page_bar_height = 50
+nav = "top"
+nav_width = 210
+search = "top_bar"
+friends_side = "right"
+friends_width = 330
+status_bar = true
+status_bar_height = 32
+game_card = "header"
+density = "comfortable"
+corners = "square"
+scale = 0.94
+
+[components.button_primary]
+height = 40
+padding = [20, 0]
+radius = 2
+text = "button"
+normal = { fill = "accent_2", text = "#F0ECE5" }
+hover = { fill = "lighten(accent_2, 0.12)", text = "#FFFFFF" }
+pressed = { fill = "darken(accent_2, 0.12)" }
+disabled = { fill = "accent_2@0.35", text = "text_dim" }
+
+[components.button_secondary]
+height = 40
+padding = [18, 0]
+radius = 2
+text = "button"
+border = 1
+normal = { fill = "surface", text = "text", border = "border" }
+hover = { fill = "surface_hover", border = "accent@0.45" }
+pressed = { fill = "raised" }
+
+[components.button_tertiary]
+height = 38
+padding = [16, 0]
+radius = 2
+text = "button"
+border = 1
+normal = { fill = "transparent", text = "text_dim", border = "border" }
+hover = { fill = "surface@0.55", text = "text", border = "accent@0.45" }
+pressed = { fill = "raised" }
+
+[components.button_ghost]
+height = 38
+padding = [14, 0]
+radius = 2
+text = "button"
+normal = { fill = "transparent", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+pressed = { fill = "raised", text = "text" }
+
+[components.button_play]
+height = 42
+padding = [22, 0]
+radius = 2
+text = "button_large"
+normal = { fill = "play", text = "#10130F" }
+hover = { fill = "lighten(play, 0.08)", text = "#080A08" }
+pressed = { fill = "darken(play, 0.12)" }
+disabled = { fill = "play@0.35", text = "text_dim" }
+
+[components.button_install]
+height = 42
+padding = [22, 0]
+radius = 2
+text = "button_large"
+normal = { fill = "accent", text = "#101214" }
+hover = { fill = "lighten(accent, 0.08)", text = "#080A0C" }
+pressed = { fill = "darken(accent, 0.12)" }
+
+[components.button_pause]
+height = 40
+padding = [18, 0]
+radius = 2
+text = "button"
+normal = { fill = "surface_hover", text = "text" }
+hover = { fill = "raised", text = "text" }
+pressed = { fill = "chrome" }
+
+[components.button_danger]
+height = 40
+padding = [18, 0]
+radius = 2
+text = "button"
+border = 1
+normal = { fill = "danger@0.12", text = "danger", border = "danger@0.35" }
+hover = { fill = "danger@0.23", border = "danger@0.7" }
+pressed = { fill = "danger@0.34" }
+
+[components.button_cta]
+height = 46
+padding = [24, 0]
+radius = 2
+text = "button_large"
+normal = { fill = "accent_2", text = "#F0ECE5" }
+hover = { fill = "lighten(accent_2, 0.12)", text = "#FFFFFF" }
+pressed = { fill = "darken(accent_2, 0.12)" }
+
+[components.icon_button]
+height = 38
+radius = 2
+normal = { fill = "transparent", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+pressed = { fill = "raised", text = "text" }
+disabled = { text = "text_faint" }
+
+[components.bar_button]
+height = 38
+padding = [12, 0]
+radius = 2
+normal = { fill = "transparent", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+pressed = { fill = "raised", text = "text" }
+
+[components.icon_box]
+height = 38
+radius = 2
+normal = { fill = "transparent", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+pressed = { fill = "raised", text = "text" }
+
+[components.badge]
+height = 17
+padding = [5, 0]
+radius = 2
+text = { size = 10, weight = "semibold" }
+normal = { fill = "accent_2", text = "#F0ECE5" }
+
+[components.section_tab]
+text = "section"
+uppercase = true
+indicator = "underline"
+normal = { fill = "transparent", text = "text_dim" }
+hover = { text = "text" }
+selected = { text = "text", border = "accent" }
+pressed = { text = "accent" }
+
+[components.page_tab]
+height = 43
+padding = [20, 0]
+radius = 0
+text = "tab"
+indicator = "underline"
+normal = { fill = "transparent", text = "text_dim" }
+hover = { text = "text" }
+selected = { fill = "transparent", text = "text", border = "accent" }
+pressed = { text = "accent" }
+
+[components.nav_tab]
+padding = [11, 0]
+radius = 0
+text = { size = 11, weight = "semibold" }
+uppercase = true
+indicator = "underline"
+normal = { fill = "transparent", text = "text_dim" }
+hover = { text = "text" }
+selected = { text = "accent", border = "accent" }
+
+[components.chip]
+height = 29
+padding = [12, 0]
+radius = 2
+text = { size = 12, weight = "medium" }
+normal = { fill = "raised", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+
+[components.tag]
+height = 26
+padding = [10, 0]
+radius = 2
+text = "body_s"
+normal = { fill = "raised", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+
+[components.sort]
+height = 36
+padding = [14, 0]
+radius = 2
+text = "body_m"
+normal = { fill = "raised", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+pressed = { fill = "surface_hover" }
+
+[components.segmented]
+padding = [2, 2]
+radius = 2
+normal = { fill = "chrome", border = "border" }
+
+[components.card]
+padding = [22, 22]
+radius = "none"
+border = 1
+normal = { fill = "surface", border = "border" }
+
+[components.input]
+height = 38
+padding = [14, 0]
+radius = 2
+border = 1
+text = "body_m"
+normal = { fill = "#101417", text = "text", icon = "text_faint", border = "border" }
+hover = { border = "#41484A" }
+selected = { fill = "#101417", border = "accent@0.7" }
+
+[components.toggle]
+height = 27
+radius = 2
+normal = { fill = "raised", text = "text_dim" }
+selected = { fill = "accent_2", text = "#F0ECE5" }
+
+[components.check]
+border = 1
+normal = { fill = "transparent", border = "#555D60", text = "#101214" }
+hover = { border = "accent" }
+selected = { fill = "accent", border = "accent", text = "#101214" }
+
+[components.menu]
+padding = [5, 5]
+radius = 2
+border = 1
+shadow = { offset = [0, 8], blur = 22, spread = 0, color = "#00000088" }
+normal = { fill = "#111518", border = "border" }
+
+[components.menu_item]
+height = 39
+padding = [16, 0]
+radius = 1
+text = "menu"
+normal = { fill = "transparent", text = "text_dim", icon = "text_faint" }
+hover = { fill = "surface_hover", text = "text", icon = "accent" }
+pressed = { fill = "raised" }
+selected = { fill = "surface_hover", text = "text", icon = "accent" }
+
+[components.dialog]
+padding = [24, 24]
+radius = 2
+border = 1
+normal = { fill = "#111518", text = "text", border = "border" }
+
+[components.top_bar]
+normal = { fill = "chrome", border = "border" }
+
+[components.page_bar]
+padding = [14, 0]
+normal = { fill = "#0B0E11", border = "border" }
+
+[components.status_bar]
+padding = [14, 0]
+normal = { fill = "chrome", border = "border" }
+
+[components.sidebar]
+padding = [13, 14]
+normal = { fill = "#0C0F12", border = "border" }
+
+[components.sidebar_item]
+height = 42
+padding = [14, 0]
+radius = 2
+text = "body_m"
+normal = { fill = "transparent", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "#1A2023", text = "accent" }
+
+[components.toast]
+padding = [20, 12]
+radius = 2
+shadow = { offset = [0, 7], blur = 20, spread = 0, color = "#00000088" }
+normal = { fill = "#15191C", text = "text", border = "border" }
+selected = { fill = "accent_2" }
+
+[components.game_card]
+border = 1
+radius = 2
+normal = { fill = "surface", border = "transparent" }
+hover = { fill = "surface_hover", border = "accent@0.55" }
+selected = { fill = "surface_hover", border = "accent" }
+
+[components.game_row]
+height = 36
+padding = [12, 0]
+radius = 2
+text = "body_m"
+normal = { fill = "transparent", text = "text_dim" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "#1A2023", text = "text" }
+
+[components.library_shelf]
+padding = [16, 16]
+radius = 2
+border = 1
+normal = { fill = "#101417@0.48", border = "border@0.65" }
+hover = { fill = "surface_hover@0.8", border = "accent@0.25" }
+selected = { fill = "surface_hover", border = "accent@0.55" }
+
+[components.download_row]
+padding = [10, 10]
+radius = 2
+normal = { fill = "#111518", border = "border" }
+hover = { fill = "surface_hover", border = "accent@0.25" }
+selected = { fill = "#1B2022", border = "accent@0.4" }
+
+[components.price]
+radius = 2
+text = "price"
+normal = { fill = "discount", text = "discount_text" }
+
+[components.wishlist]
+height = 47
+padding = [16, 0]
+radius = 2
+text = "body_m"
+normal = { fill = "surface", text = "text_dim", border = "border" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "surface_hover", text = "accent" }
+
+[components.progress]
+height = 4
+radius = 0
+normal = { fill = "#303638" }
+selected = { fill = "play" }
+
+[components.store_card]
+padding = [14, 14]
+radius = 2
+border = 1
+normal = { fill = "#111518", border = "border" }
+hover = { fill = "surface_hover", border = "accent@0.25" }
+
+[components.shelf]
+padding = [14, 18]
+radius = 2
+normal = { fill = "#111518@0.45", border = "border@0.6" }
+
+[components.pager]
+height = 5
+radius = 0
+normal = { fill = "#343A3B" }
+hover = { fill = "text_dim" }
+selected = { fill = "accent" }
+
+[components.post_card]
+padding = [16, 16]
+radius = 2
+border = 1
+normal = { fill = "#111518", text = "text", border = "border" }
+hover = { fill = "#171D20", border = "accent@0.22" }
+
+[components.filter_bar]
+padding = [9, 10]
+radius = 2
+normal = { fill = "#101417", border = "border" }
+
+[components.stat_chip]
+height = 34
+padding = [9, 0]
+radius = 2
+text = "body_s"
+normal = { fill = "raised", text = "text_dim", icon = "text_faint" }
+hover = { fill = "surface_hover", icon = "accent" }
+selected = { text = "accent" }
+
+[components.search_large]
+height = 52
+padding = [14, 0]
+radius = 2
+border = 1
+text = "body_l"
+normal = { fill = "#101417", border = "border", text = "text", icon = "text_faint" }
+selected = { border = "accent@0.7" }
+
+[components.profile_panel]
+padding = [34, 34]
+radius = "none"
+normal = { fill = "#111518@0.35" }
+
+[components.profile_box]
+padding = [10, 10]
+text = "body_m"
+normal = { fill = "#111518", text = "text_dim" }
+
+[components.profile_inset]
+padding = [14, 14]
+radius = 2
+normal = { fill = "#0D1114", border = "border" }
+
+[components.profile_row]
+height = 40
+padding = [10, 10]
+radius = 2
+text = "body_m"
+normal = { fill = "transparent", text = "text_dim", icon = "text_faint" }
+hover = { fill = "surface_hover", text = "text", icon = "accent" }
+selected = { fill = "surface_hover", text = "text" }
+
+[components.settings_nav]
+padding = [12, 12]
+radius = 2
+normal = { fill = "#101417", border = "border" }
+
+[components.settings_nav_item]
+height = 42
+padding = [12, 8]
+radius = 2
+text = "body_m"
+normal = { fill = "transparent", text = "text_dim", icon = "text_faint" }
+hover = { fill = "surface_hover", text = "text" }
+selected = { fill = "#1A2023", text = "accent", icon = "accent" }
+
+[components.settings_group]
+padding = [18, 18]
+radius = 2
+text = "heading_s"
+normal = { fill = "#111518", text = "text", border = "border" }
+hover = { fill = "surface_hover" }
+
+[components.notification]
+padding = [10, 10]
+radius = 2
+normal = { fill = "#111518", text = "text_dim", icon = "text_faint" }
+hover = { fill = "surface_hover" }
+selected = { icon = "accent" }
+
+[components.friends_panel]
+padding = [16, 16]
+normal = { fill = "#0C1013" }
+
+[components.friends_box]
+padding = [16, 16]
+radius = 2
+normal = { fill = "#111518", border = "border" }
+
+[components.friend_row]
+height = 64
+padding = [9, 9]
+radius = 2
+text = "body_m"
+normal = { fill = "transparent", text = "text" }
+hover = { fill = "surface_hover" }
+selected = { fill = "#1A2023", text = "text" }
+
+[components.friend_avatar]
+radius = 1
+border = 1

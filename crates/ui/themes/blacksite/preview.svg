@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#171C1F"/><stop offset="1" stop-color="#080A0C"/></linearGradient>
+  <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3E4545"/><stop offset=".48" stop-color="#1D2527"/><stop offset="1" stop-color="#0D1114"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#090B0E" stop-opacity="0"/><stop offset="1" stop-color="#090B0E" stop-opacity=".92"/></linearGradient>
+  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#D8D5CC" stroke-opacity=".045" stroke-width="1"/></pattern>
+</defs>
+<rect width="1200" height="675" fill="url(#bg)"/><rect width="1200" height="675" fill="url(#grid)"/>
+<rect width="1200" height="68" fill="#080A0C"/><path d="M0 67.5H1200" stroke="#2A3033"/>
+<rect x="24" y="17" width="34" height="34" fill="#0B0D10" stroke="#B9B2A5"/>
+<path d="M34 24V44M34 24H43C48 24 50 27 50 31C50 34 47 36 42 36H34" fill="none" stroke="#E8E5DE" stroke-width="2.3"/>
+<text x="72" y="34" fill="#E8E5DE" font-family="Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="2.8">BLACKSITE</text>
+<text x="72" y="49" fill="#777D7E" font-family="Arial,sans-serif" font-size="7.5" letter-spacing="2.1">DIVISION 09</text>
+<g fill="#A4A29B" font-family="Arial,sans-serif" font-size="10" letter-spacing="1.4">
+<text x="286" y="40" fill="#E8E5DE">LIBRARY</text><text x="382" y="40">STORE</text><text x="456" y="40">COMMUNITY</text><text x="1023" y="40">FRIENDS</text><text x="1100" y="40">ACCOUNT</text>
+</g>
+<rect x="0" y="68" width="252" height="575" fill="#0C0F12"/><path d="M251.5 68V675" stroke="#2A3033"/>
+<text x="28" y="105" fill="#777D7E" font-family="Arial,sans-serif" font-size="9" letter-spacing="2">YOUR LIBRARY</text>
+<rect x="26" y="124" width="200" height="34" fill="#101417" stroke="#2A3033"/><text x="40" y="145" fill="#7E8584" font-family="Arial,sans-serif" font-size="10">Search your games</text>
+<g font-family="Arial,sans-serif" font-size="11">
+<rect x="18" y="178" width="216" height="37" fill="#1A2023"/><rect x="18" y="178" width="2" height="37" fill="#B9B2A5"/>
+<text x="34" y="201" fill="#E8E5DE">All games</text><text x="211" y="201" fill="#8C908D" text-anchor="end">312</text>
+<text x="34" y="246" fill="#A3A29B">Recently played</text><text x="211" y="246" fill="#777D7E" text-anchor="end">08</text>
+<text x="34" y="291" fill="#A3A29B">Favorites</text><text x="211" y="291" fill="#777D7E" text-anchor="end">12</text>
+<text x="34" y="336" fill="#A3A29B">Collections</text>
+</g>
+<text x="286" y="104" fill="#B9B2A5" font-family="Arial,sans-serif" font-size="9" letter-spacing="2.4">CONTINUE PLAYING</text>
+<rect x="286" y="122" width="886" height="300" fill="url(#hero)"/>
+<g opacity=".6" fill="none" stroke="#838B88" stroke-width="2">
+<path d="M720 122V422M780 122V422M840 122V422M900 122V422M960 122V422M1020 122V422M1080 122V422"/>
+<path d="M650 250H1172M650 310H1172M650 370H1172"/>
+</g>
+<path d="M760 422L888 122H1010L930 422Z" fill="#59615D" opacity=".24"/><path d="M920 422L1040 122H1122L1050 422Z" fill="#9A8E7B" opacity=".16"/>
+<rect x="286" y="122" width="886" height="300" fill="url(#shade)"/>
+<text x="320" y="346" fill="#B9B2A5" font-family="Arial,sans-serif" font-size="9" letter-spacing="2.1">RECENT SESSION</text>
+<text x="320" y="385" fill="#F0ECE5" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="1.2">YOUR NEXT GAME</text>
+<rect x="320" y="397" width="116" height="3" fill="#A5B49A"/>
+<text x="286" y="463" fill="#E8E5DE" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="1.5">RECENT GAMES</text>
+<g><rect x="286" y="482" width="204" height="96" fill="#14181B" stroke="#2A3033"/><rect x="500" y="482" width="204" height="96" fill="#14181B" stroke="#2A3033"/><rect x="714" y="482" width="204" height="96" fill="#14181B" stroke="#2A3033"/><rect x="928" y="482" width="244" height="96" fill="#14181B" stroke="#2A3033"/>
+<path d="M286 548L365 482H445L366 578H286Z" fill="#343C3D" opacity=".65"/><path d="M500 578L575 482H648L574 578Z" fill="#4B3B3D" opacity=".65"/><path d="M714 578L796 482H870L790 578Z" fill="#424B45" opacity=".65"/><path d="M928 578L1010 482H1090L1011 578Z" fill="#514E45" opacity=".65"/></g>
+<text x="286" y="621" fill="#777D7E" font-family="Arial,sans-serif" font-size="9" letter-spacing="2">BLACKSITE / PERSONAL GAME LIBRARY</text>
+<path d="M0 642H1200" stroke="#2A3033"/><rect x="0" y="643" width="1200" height="32" fill="#080A0C"/>
+<text x="24" y="663" fill="#777D7E" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.1">LIBRARY READY</text>
+<text x="1174" y="663" fill="#777D7E" font-family="Arial,sans-serif" font-size="9" text-anchor="end">DIVISION 09</text>
+</svg>
