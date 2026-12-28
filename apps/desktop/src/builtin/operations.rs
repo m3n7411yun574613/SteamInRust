@@ -112,16 +112,16 @@ impl Extension for Operations {
                     Some(&t!("A live view of this client. Sampling pauses when you leave this page.")),
                 );
 
-                ui.horizontal_wrapped(|ui| {
+                ui.columns(2, |columns| {
                     Self::metric(
-                        ui,
+                        &mut columns[0],
                         &theme,
                         &t!("Steam session"),
                         &session,
                         &account,
                     );
                     Self::metric(
-                        ui,
+                        &mut columns[1],
                         &theme,
                         &t!("Active downloads"),
                         &active_downloads.to_string(),
@@ -129,16 +129,16 @@ impl Extension for Operations {
                     );
                 });
                 ui.add_space(theme.spacing.sm);
-                ui.horizontal_wrapped(|ui| {
+                ui.columns(2, |columns| {
                     Self::metric(
-                        ui,
+                        &mut columns[0],
                         &theme,
                         &t!("Installed games"),
                         &installed_games.to_string(),
                         &t!("Detected in local Steam libraries"),
                     );
                     Self::metric(
-                        ui,
+                        &mut columns[1],
                         &theme,
                         &t!("Owned games"),
                         &owned_games.to_string(),
