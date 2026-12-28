@@ -1108,7 +1108,7 @@ fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action
     w::paint_box(ui, t, rect, c, &t.look(c, w::interact(ui, &resp, false)), 0.0);
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), vec2(26.0, 26.0))));
     w::logo(&mut c, t, 26.0);
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("SteamInRust");
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.name.as_str());
     egui::Popup::menu(&resp).width(300.0).show(|ui| {
         let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();
         if item(ui, icons::GEAR, t!("Settings")) {

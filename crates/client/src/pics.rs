@@ -15,7 +15,7 @@ use std::time::Duration;
 type Result<T> = std::result::Result<T, Error>;
 
 /// App types shown in the library.
-const LIBRARY_TYPES: &[&str] = &["game", "demo", "application", "tool", "music", "video", "dlc"];
+const LIBRARY_TYPES: &[&str] = &["game", "demo", "beta", "application", "tool", "music", "video", "dlc"];
 
 /// The library behind these licenses (package, access token). `dates`: when
 /// each package came to the account.
@@ -374,7 +374,7 @@ fn parse_app(id: AppId, text: &str) -> Option<OwnedApp> {
         depots: parse_depots(info),
         branches: parse_branches(info),
         cloud: parse_cloud(info),
-        store_assets: common.obj("header_image").is_some() || common.str("store_asset_mtime").is_some() || common.obj("library_assets").is_some(),
+        store_assets: common.obj("header_image").is_some() || common.str("store_asset_mtime").is_some() || common.obj("library_assets").is_some() || common.obj("library_assets_full").is_some(),
         art: art_paths(common),
         categories: common.obj("category").map(|c| c.iter().filter_map(|(k, _)| k.strip_prefix("category_")?.parse().ok()).collect()).unwrap_or_default(),
         genres: common.obj("genres").map(|g| g.iter().filter_map(|(_, v)| v.as_str()?.parse().ok()).collect()).unwrap_or_default(),
@@ -412,7 +412,7 @@ fn art_paths(common: &vdf::Obj) -> Vec<String> {
         }
     }
     let mut found = Vec::new();
-    for key in ["header_image", "library_assets_full"] {
+    for key in ["header_image", "library_assets_full", "library_assets"] {
         if let Some(o) = common.obj(key) {
             walk(o, false, &mut found);
         }
@@ -558,6 +558,21 @@ mod tests {
         assert!(model::art::logo(3891560).ends_with("/steam/apps/3891560/logo.png"));
     }
 
+    #[test]
+    fn beta_apps_keep_their_library_art_paths() {
+        let text = r#""appinfo" { "common" {
+            "name" "Benchmark" "type" "beta"
+            "header_image" { "english" "head/header.jpg" }
+            "library_assets" { "library_capsule" { "english" "legacy/library_capsule.jpg" } }
+            "library_assets_full" { "library_capsule" { "image" { "english" "full/library_capsule.jpg" } } }
+        } } }"#;
+        let app = super::parse_app(900001, text).unwrap();
+        assert!(super::LIBRARY_TYPES.contains(&app.kind.as_str()));
+        assert!(app.store_assets);
+        assert!(app.art.iter().any(|p| p == "head/header.jpg"));
+        assert!(app.art.iter().any(|p| p == "full/library_capsule.jpg"));
+        assert!(!app.art.iter().any(|p| p == "legacy/library_capsule.jpg"));
+    }
     #[test]
     fn parses_appinfo_text() {
         let text = r#""appinfo" { "appid" "440" "common" { "name" "Team Fortress 2" "type" "Game" }

@@ -1,7 +1,7 @@
 # The redesign
 
-SteamInRust's default look follows [Steam Redesign](https://www.figma.com/community/file/1302616100790619521/steam-redesign) by
-**Juxtopposed**, shared on Figma Community. This page is for whoever works
+The original `steaminrust` theme follows [Steam Redesign](https://www.figma.com/community/file/1302616100790619521/steam-redesign) by
+**Juxtopposed**, shared on Figma Community. The BLACKSITE fork uses a different default theme, while keeping the original look selectable. This page is for whoever works
 on a page: the rules, what the shared parts are, what each one is for, how to
 call it, and which code draws which screen.
 
@@ -17,8 +17,8 @@ repository's `.gitignore` already keeps `Steam_Redesign_Full_AI_Export/` and
 - Renders of the screens (`library home.png`, `client store.png`,
   `store page.png`…) can be exported from Figma next to it.
 
-The design is drawn on a 1920 px canvas at a large size, so the default
-theme shows it at 85% (`scale = 0.85` in its `[layout]`). Keep the Figma
+The original SteamInRust design is drawn on a 1920 px canvas at a large size,
+so its theme shows it at 85% (`scale = 0.85` in its `[layout]`). Keep the Figma
 numbers in the theme as they are; the scale does the rest.
 
 Node IDs below (`84:791`) are Figma's. In the export, a node's fill can come
@@ -28,9 +28,9 @@ caches a blue fill but uses the "Accent / Green" style, and renders green.
 
 ## The one rule: everything comes from the theme
 
-The app's look is a theme package (`docs/themes.md`). The redesign is the
-default theme, **SteamInRust**; **Classic** is the look from before. Users
-will be able to make their own. So a page must never hard-code its look:
+The app's look is a theme package (`docs/themes.md`). The original redesign remains available as **SteamInRust**; the BLACKSITE fork
+uses **BLACKSITE / Division 09** as its default and keeps the original theme
+selectable. Pages must remain theme-driven and never hard-code their look:
 
 - No color values in a page (no `Color32::from_rgb`, no hex). Use a token
   (`t.accent`, `t.text_dim`, `t.surface`…), `t.overlay_dark(i)` /

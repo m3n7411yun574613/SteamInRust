@@ -1528,7 +1528,8 @@ impl Library {
             // Continue playing.
             if let Some(g) = recent.first() {
                 let width = ui.available_width();
-                let (rect, resp) = ui.allocate_exact_size(vec2(width, t.dense(300.0)), Sense::click());
+                let hero_height = t.dense((width * 0.25).clamp(220.0, 360.0));
+                let (rect, resp) = ui.allocate_exact_size(vec2(width, hero_height), Sense::click());
                 let r = t.corner();
                 if !w::paint_cover_first(ui, rect, &[&shortcuts::hero(g.app_id), &shortcuts::header(g.app_id)], r) {
                     w::skeleton(ui, t, rect, r);
@@ -1549,6 +1550,9 @@ impl Library {
                 c.add_space(t.spacing.md);
                 if let Some(m) = g.playtime_minutes {
                     c.label(w::body_m(t, t!("{time} played", time = ui::playtime(m)), t.text));
+                }
+                if let Some(at) = g.last_played {
+                    c.label(w::body_s(t, t!("Last played {date}", date = ui::date(at)), t.text_dim));
                 }
                 self.game_menu(t, &resp, g.app_id, true, playing);
                 if resp.clicked() {
