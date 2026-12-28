@@ -13,9 +13,6 @@ to this page:
   original SteamInRust theme and defines the fork's visual identity.
 - [`crates/ui/themes/steaminrust/theme.toml`](../crates/ui/themes/steaminrust/theme.toml)
   is the original **SteamInRust** appearance, kept as a selectable legacy theme.
-- [`crates/ui/themes/classic/theme.toml`](../crates/ui/themes/classic/theme.toml)
-  is **Classic**, the app's look before the redesign. Aurora, Blue, OLED and
-  Daylight (in the same folder) are Classic in other colors.
 - [`crates/ui/themes/client/theme.toml`](../crates/ui/themes/client/theme.toml)
   is **Steam-like**, laid out and colored like the official desktop client
   (see [`[layout.areas]`](#layoutareas-laid-out-like-the-official-client)).
