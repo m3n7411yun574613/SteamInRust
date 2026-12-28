@@ -1179,6 +1179,7 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
         let commands = [
             (t!("Library"), icons::BOOKS, "library"),
             (t!("Downloads"), icons::DOWNLOAD, "downloads"),
+            (t!("Operations"), icons::CHART_BAR, "operations"),
             (t!("Store"), icons::STORE, "store"),
             (t!("Community"), icons::USERS_THREE, crate::builtin::community_home::PAGE),
             (t!("Profile"), icons::USER_CIRCLE, "profile"),
