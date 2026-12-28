@@ -1151,6 +1151,28 @@ fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action
     });
 }
 
+/// Match a command against its visible name and short, local aliases.
+fn command_matches(label: &str, aliases: &[&str], query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    query.is_empty()
+        || label.to_lowercase().contains(&query)
+        || aliases.iter().any(|alias| alias.contains(&query))
+}
+
+#[cfg(test)]
+mod command_search_tests {
+    use super::command_matches;
+
+    #[test]
+    fn command_palette_matches_names_and_aliases() {
+        assert!(command_matches("Downloads", &["queue", "updates"], "queue"));
+        assert!(command_matches("Operations", &["diagnostics", "memory"], "MEM"));
+        assert!(command_matches("Library", &["games", "installed"], "lib"));
+        assert!(!command_matches("Store", &["shop"], "memory"));
+        assert!(command_matches("Store", &["shop"], ""));
+    }
+}
+
 /// One search box for everything: your games, your friends, and the store.
 fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &Theme, actions: &mut Vec<Action>) {
     // Prefixing a query with `>` switches the existing global search into
@@ -1177,20 +1199,24 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
     let nothing_here;
     if command_mode {
         let commands = [
-            (t!("Library"), icons::BOOKS, "library"),
-            (t!("Downloads"), icons::DOWNLOAD, "downloads"),
-            (t!("Operations"), icons::CHART_BAR, "operations"),
-            (t!("Store"), icons::STORE, "store"),
-            (t!("Community"), icons::USERS_THREE, crate::builtin::community_home::PAGE),
-            (t!("Profile"), icons::USER_CIRCLE, "profile"),
-            (t!("Settings"), icons::GEAR, "settings"),
-            (t!("Inventory"), icons::BACKPACK, "inventory"),
-            (t!("Screenshots"), icons::IMAGE, crate::builtin::screenshots::PAGE),
-            (t!("Support"), icons::INFO, "support"),
+            (t!("Library"), icons::BOOKS, "library", &["games", "installed", "collection"][..]),
+            (t!("Downloads"), icons::DOWNLOAD, "downloads", &["queue", "install", "updates"][..]),
+            (t!("Operations"), icons::CHART_BAR, "operations", &["diagnostics", "performance", "memory", "stats"][..]),
+            (t!("Store"), icons::STORE, "store", &["shop", "market"][..]),
+            (t!("Community"), icons::USERS_THREE, crate::builtin::community_home::PAGE, &["hub", "groups"][..]),
+            (t!("Profile"), icons::USER_CIRCLE, "profile", &["account", "me"][..]),
+            (t!("Settings"), icons::GEAR, "settings", &["preferences", "config", "options"][..]),
+            (t!("Inventory"), icons::BACKPACK, "inventory", &["items", "skins"][..]),
+            (t!("Screenshots"), icons::IMAGE, crate::builtin::screenshots::PAGE, &["captures", "images"][..]),
+            (t!("Support"), icons::INFO, "support", &["help", "faq"][..]),
+            (t!("Workshop"), icons::WRENCH, "workshop", &["mods", "addons"][..]),
+            (t!("Broadcast"), icons::VIDEO, "broadcast", &["stream", "live"][..]),
+            (t!("Plugins"), icons::PLUGS, "settings", &["extensions"][..]),
         ];
-        for (label, icon, page) in commands {
-            if label.to_lowercase().contains(&q) {
-                rows.push(("Commands", icon, label.to_string(), None, Action::Navigate { page: page.into(), arg: None }));
+        for (label, icon, page, aliases) in commands {
+            if command_matches(&label, aliases, &q) {
+                let arg = (page == "settings" && label == t!("Plugins")).then(|| "plugins".to_string());
+                rows.push(("Commands", icon, label.to_string(), None, Action::Navigate { page: page.into(), arg }));
             }
         }
         nothing_here = rows.is_empty();
