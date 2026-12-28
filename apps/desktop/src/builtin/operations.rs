@@ -13,6 +13,8 @@ pub struct Operations {
     last_sample: f64,
     private_bytes: u64,
     working_set: u64,
+    texture_count: usize,
+    texture_bytes: u64,
     memory_supported: bool,
 }
 
@@ -22,6 +24,7 @@ impl Operations {
             let (private, working) = crate::memlog::process_memory();
             self.private_bytes = private;
             self.working_set = working;
+            (self.texture_count, self.texture_bytes) = crate::texture_cache::stats();
             self.memory_supported = private > 0 || working > 0;
             self.last_sample = now.max(0.001);
         }
@@ -165,10 +168,29 @@ impl Extension for Operations {
                         &t!("Physical memory currently resident"),
                     );
                 });
+                ui.add_space(theme.spacing.lg);
+                w::section(ui, &theme, &t!("Image cache"), None);
+                ui.add_space(theme.spacing.xs);
+                ui.columns(2, |columns| {
+                    Self::metric(
+                        &mut columns[0],
+                        &theme,
+                        &t!("Cached textures"),
+                        &self.texture_count.to_string(),
+                        &t!("Currently retained texture handles"),
+                    );
+                    Self::metric(
+                        &mut columns[1],
+                        &theme,
+                        &t!("Texture cache estimate"),
+                        &::ui::bytes(self.texture_bytes),
+                        &t!("Estimated RGBA bytes, not total GPU memory"),
+                    );
+                });
                 ui.add_space(theme.spacing.sm);
                 ui.label(w::body_s(
                     &theme,
-                    t!("CPU and GPU telemetry will appear here only when measured reliably. No estimates are shown."),
+                    t!("CPU and total GPU memory are not reported until reliable measurements are available."),
                     theme.text_faint,
                 ));
             });
