@@ -572,6 +572,16 @@ mod tests {
         assert!(app.art.iter().any(|p| p == "head/header.jpg"));
         assert!(app.art.iter().any(|p| p == "full/library_capsule.jpg"));
         assert!(!app.art.iter().any(|p| p == "legacy/library_capsule.jpg"));
+
+        // Some demos still publish their capsule only in the legacy asset tree.
+        let legacy_text = r#""appinfo" { "common" {
+            "name" "Open Beta" "type" "demo"
+            "library_assets" { "library_capsule" { "english" "legacy-only/library_capsule.jpg" } }
+        } } }"#;
+        let demo = super::parse_app(900002, legacy_text).unwrap();
+        assert_eq!(demo.kind, "demo");
+        assert!(demo.store_assets);
+        assert!(demo.art.iter().any(|p| p == "legacy-only/library_capsule.jpg"));
     }
     #[test]
     fn parses_appinfo_text() {
