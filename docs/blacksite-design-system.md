@@ -94,6 +94,7 @@ A global palette for finding and acting on games, friends, pages and settings.
 - Commands such as Launch game, Open downloads, Search settings, Switch account, Open Operations and Verify files.
 - Recent actions, favorites and visible keyboard hints.
 - Arrow-key navigation, Enter to execute, Esc to close; no mouse required.
+- `Ctrl+K` focuses the existing global search. Prefix a query with `>` to switch to local navigation commands; command lookup skips store suggestions and network work. This first slice is implemented in the shell.
 - Local index first. Network search may be offered as a separate result group; never block the palette waiting on the network.
 - Respect account permissions and existing Steam behavior. Do not expose hidden or private data.
 
