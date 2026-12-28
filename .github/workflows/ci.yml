@@ -9,6 +9,12 @@ on:
 
 # Newer rustup refuses a host tuple in rust-toolchain.toml's channel; this
 # picks the same GNU toolchain explicitly (it takes priority over the file).
+# Keep one current validation/package pipeline per PR or branch.
+# A newer commit supersedes the older queued run.
+concurrency:
+  group: blacksite-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-gnu
 
