@@ -6,7 +6,7 @@
 
 ## Last verified repository state
 
-- Branch HEAD before this follow-up: `eef47542d7f1dadd046936e6dd54f41b19da30dd`
+- Branch HEAD before the branding cleanup: `55b56f762d3bc8de6539bc7d2c33cdedac92169c`
 - Commit: `ci: remove duplicate BLACKSITE packaging workflow`
 - Parent: `677bd958dfdaa0950d7de71cf353834a7cd2ee28`
 - Fork `main`: `8041f626e56a0af322cc5914b0d2ca4bbaaad751` at audit time.
@@ -16,8 +16,8 @@
 
 ## Current CI state (audit snapshot)
 
-- Run #32 (`52340072716`) targets HEAD `1aa3d6f3fc4c190fba4b8e3c129b5130403c9fb1` and was queued at the last check. Run #31 (`52339845348`) targets the preceding branding commit and was also queued. No current-head build result is claimed.
-- The Windows executable embeds the custom BLACKSITE `.ico`; the window and installer render the BLACKSITE SVG mark. Windows distribution filenames are branded `BLACKSITE-*`. `xtask` now builds `BLACKSITE.app` and a BLACKSITE-named DMG; verify the resulting package before calling it complete.
+- Run #33 (`52340265120`) targets `55b56f7`. PR-title validation passed; Windows workspace build and macOS checks were still running at the last check. No build/test success is claimed yet.
+- The Windows executable embeds the custom BLACKSITE `.ico`; the window and installer render the BLACKSITE SVG mark. The packaging script emits `BLACKSITE-Setup-*` and `BLACKSITE-*-portable.zip`; macOS bundle and DMG names are BLACKSITE. Internal executable/DLL names and the existing Windows install directory remain SteamInRust-compatible for upgrade safety.
 
 - Run #30 (`52337688248`) for `392edd2` ended cancelled. Its `pr-title` job failed because the PR title at run time was `design: ...`, a type not allowed by the workflow. The PR title is now `ui: BLACKSITE Division 09 monochrome client direction`; this is a title-policy failure, not a Rust compiler failure. Windows build was cancelled before `cargo build --workspace` ran. Do not treat this run as validation.
 
@@ -49,8 +49,9 @@
 
 ## Next actions (in order)
 
-1. Verify CI and the Windows package against the latest head; inspect compiler output and artifacts rather than inferring success.
-2. Continue the next product feature slice: make Command Center commands actionable, then add focused tests.
+1. Fix any compiler/test failures from run #33, then verify the Windows package artifact against the resulting head.
+2. Audit remaining user-visible SteamInRust branding while retaining internal compatibility names.
+3. Continue the next product feature slice: make Command Center commands actionable, then add focused tests.
 
 3. Review the current theme and shell diff for regression risks; add focused tests before broad refactors.
 4. Establish a Windows release-build performance baseline on a known machine.

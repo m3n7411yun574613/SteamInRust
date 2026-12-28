@@ -179,7 +179,7 @@ impl Wizard {
     }
 
     fn cancel(&mut self, ctx: &egui::Context) {
-        let title = if self.mode == Mode::Uninstall { t!("BLACKSITE Uninstall") } else { t!("SteamInRust Setup") };
+        let title = if self.mode == Mode::Uninstall { t!("BLACKSITE Uninstall") } else { t!("BLACKSITE Setup") };
         let q = if self.mode == Mode::Uninstall { t!("Are you sure you want to quit BLACKSITE Uninstall?") } else { t!("Are you sure you want to quit BLACKSITE Setup?") };
         if ask(&title, &q, true) {
             self.quitting = true;
@@ -221,7 +221,7 @@ impl eframe::App for Wizard {
 
 {}", g.log.join("
 ")));
-                let title = if self.mode == Mode::Uninstall { t!("SteamInRust Uninstall") } else { t!("SteamInRust Setup") };
+                let title = if self.mode == Mode::Uninstall { t!("BLACKSITE Uninstall") } else { t!("BLACKSITE Setup") };
                 if ask(&title, &format!("{e}\n\n{}", t!("Click Yes to try again, or No to quit.")), true) {
                     self.start(&ctx);
                 } else {
@@ -241,7 +241,7 @@ impl eframe::App for Wizard {
         }
 
         // Bottom bar: etched line with the setup's name, then the buttons.
-        let label = format!("{} {}", t!("SteamInRust Setup"), env!("CARGO_PKG_VERSION"));
+        let label = format!("{} {}", t!("BLACKSITE Setup"), env!("CARGO_PKG_VERSION"));
         let g = p.layout_no_wrap(label, font(11.5), DISABLED);
         p.hline(o.x..=o.x + W, o.y + BAR_TOP, Stroke::new(1.0, ETCH_DARK));
         p.hline(o.x..=o.x + W, o.y + BAR_TOP + 1.0, Stroke::new(1.0, WHITE));

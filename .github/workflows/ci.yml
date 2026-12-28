@@ -134,7 +134,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SteamInRust-preview-${{ github.sha }}
+          name: BLACKSITE-preview-${{ github.sha }}
           path: target/package/dist/*
           retention-days: 14
 
@@ -163,6 +163,6 @@ jobs:
         run: cargo xtask package
       - uses: actions/upload-artifact@v4
         with:
-          name: SteamInRust-preview-macos-${{ github.sha }}
+          name: BLACKSITE-preview-macos-${{ github.sha }}
           path: target/package/dist/*
           retention-days: 14
