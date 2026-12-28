@@ -1,0 +1,66 @@
+# BLACKSITE — Performance Ledger
+
+**Updated:** 2026-12-28  
+**Current branch HEAD at audit:** `e344f96e26f85574f84b526de27935c2f3a1c542`
+
+## Measurement status
+
+<badge>Current branch baseline: NOT MEASURED</badge>
+
+No fresh performance run was executed during the remote GitHub audit. No local Windows process, release executable or profiler was available. Therefore this document does not claim a current BLACKSITE RAM, CPU or startup result.
+
+## Historical reference only
+
+`docs/benchmarks.md` contains a release-build comparison for SteamInRust 0.21.0 dated 2026-12-19, using `--demo --page=library --no-local` on a separate Windows 11 PC (Ryzen 5 5600, 16 GB RAM, RTX 3060). It reports a median of three runs:
+
+| Metric | Historical 0.21.0 result | Scope |
+|---|---:|---|
+| Private Bytes while idle | 103.7 MB | Demo/no-local |
+| Working Set while idle | 177.9 MB | Demo/no-local |
+| Idle CPU | 0.31% of one core | Demo/no-local |
+| First window, cold / warm | 0.59 s / 0.08 s | Demo/no-local |
+| Process count | 1 | Demo/no-local |
+
+These figures are not a baseline for the 0.28.1 branch and must not be presented as current BLACKSITE performance. The same document's older 0.10.0 Steam comparison uses different conditions and is also historical.
+
+## Existing mechanisms observed in source
+
+- Operations samples Private Bytes, Working Set and texture-cache statistics only while its page is visible, at most once per second.
+- Texture cache uses a 160 MiB estimated RGBA budget, 30 seconds of active-use retention and protects recently drawn textures.
+- Image byte cache limits parallel requests and has retry/expiry behavior.
+- These are implementation facts, not proof that the full app is leak-free or zero-idle.
+
+## Required fresh baseline protocol
+
+Record all of the following with each run:
+
+- Machine: CPU, physical RAM, GPU, storage.
+- OS build, display scale/resolution and power mode.
+- Exact branch commit SHA, app version, release/debug profile and executable hash.
+- Launch flags, account state, network condition and library size.
+- Three or more runs; report median and range.
+- Private Bytes and Working Set separately; process count and per-process CPU time.
+- Cold and warm start to first window, main window and settled library.
+- Idle sampling after the UI settles; record the sample duration and background activity.
+
+### Required scenarios
+
+1. Fresh launch to sign-in/window.
+2. Demo library with no local data.
+3. Signed-in library with a representative account.
+4. Open and close Store, game details, Downloads, Friends and Operations.
+5. Switch pages repeatedly, then return to idle.
+6. Leave the client idle for at least 10 minutes.
+7. Scroll a large library and image-heavy Store pages.
+8. Launch and close several games; return to the client.
+9. Repeat navigation and idle sampling to detect retained-memory growth.
+10. Clean shutdown and relaunch.
+
+## Optimization policy
+
+- Profile first; identify CPU samples, allocation sites and cache retention.
+- Change one logical subsystem at a time.
+- Re-run the same scenarios and compare the same metrics.
+- Keep a result only when the improvement is reproducible and no correctness regression appears.
+- Do not force OS working-set trimming as a substitute for reducing allocations.
+- Never add a background monitor solely to make Operations look live.
