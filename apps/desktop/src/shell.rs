@@ -777,7 +777,7 @@ fn help_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Actio
             actions.push(Action::Navigate { page: "support".into(), arg: None });
         }
         // Like Steam's "Check for Steam Client Updates…".
-        if w::menu_item(ui, t, icons::REFRESH, t!("Check for SteamInRust updates…")).clicked() {
+        if w::menu_item(ui, t, icons::REFRESH, t!("Check for BLACKSITE updates…")).clicked() {
             crate::updater::check(ui.ctx().clone(), true);
         }
         if w::menu_item(ui, t, icons::WARNING, t!("Report an issue…")).clicked() {
@@ -1951,9 +1951,9 @@ pub fn new_look_prompt(app: &mut SteamApp, ctx: &egui::Context, actions: &mut Ve
     let mut answer: Option<bool> = None;
     crate::client_look::modal(&t, egui::Id::unique("new-look")).show(ctx, |ui| {
         ui.set_width(560.0);
-        crate::client_look::title(ui, &t, w::heading_m(&t, t!("A new look for SteamInRust"), t.text));
+        crate::client_look::title(ui, &t, w::heading_m(&t, t!("A new look for BLACKSITE"), t.text));
         ui.add_space(4.0);
-        ui.add(egui::Label::new(w::body_m(&t, t!("SteamInRust has a fresh design. Want to try it? You can switch back any time in Settings → Appearance."), t.text_dim)).wrap());
+        ui.add(egui::Label::new(w::body_m(&t, t!("BLACKSITE has a fresh design. Want to try it? You can switch back any time in Settings → Appearance."), t.text_dim)).wrap());
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;
