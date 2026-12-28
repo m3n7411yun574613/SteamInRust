@@ -271,6 +271,11 @@ fn global_search(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<A
     }
     let before = app.search.clone();
     let r = if tall { w::bar_search(ui, t, &mut app.search, t!("Search"), width) } else { w::search(ui, t, &mut app.search, t!("Search"), width) };
+    let focus_id = egui::Id::new("blacksite-search-focus");
+    if ui.ctx().data(|d| d.get_temp::<bool>(focus_id)).unwrap_or(false) {
+        ui.ctx().memory_mut(|m| m.request_focus(r.id));
+        ui.ctx().data_mut(|d| d.insert_temp(focus_id, false));
+    }
     if app.search != before {
         // New text, new results: start from the top again.
         app.search_sel = None;
@@ -341,6 +346,12 @@ fn current_section(app: &SteamApp) -> String {
 /// always get what's left, spacing out as the window widens.
 fn top_bar(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
     let full = ui.max_rect();
+    // BLACKSITE Command Center entry point: reuse the existing global search
+    // and its result index rather than creating a second search subsystem.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
+        app.search_open = true;
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("blacksite-search-focus"), true));
+    }
     // Empty parts of the bar move the window (we draw our own title bar).
     crate::chrome::drag_area(ui, full, true);
     let wide = full.width() >= 1400.0;
