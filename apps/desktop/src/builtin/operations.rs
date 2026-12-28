@@ -91,7 +91,7 @@ impl Extension for Operations {
 
         let session = if ctx.state.online() { t!("Connected") } else { t!("Offline") };
         let account = if ctx.state.account.is_empty() {
-            t!("Not signed in")
+            t!("Not signed in").to_owned()
         } else {
             ctx.state.account.clone()
         };
@@ -102,7 +102,7 @@ impl Extension for Operations {
                 ::ui::bytes(self.working_set),
             )
         } else {
-            (t!("Unavailable"), t!("Unavailable"))
+            (t!("Unavailable").to_owned(), t!("Unavailable").to_owned())
         };
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
