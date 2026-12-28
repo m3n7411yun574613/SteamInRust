@@ -5,6 +5,12 @@ on:
     branches:
       - blacksite/experimental-client
 
+# A branch push supersedes older package attempts. Keep the latest build
+# queued/running instead of consuming Windows runners for obsolete commits.
+concurrency:
+  group: blacksite-windows-package-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
