@@ -165,13 +165,13 @@ fn package_windows() -> Result {
     Ok(())
 }
 
-/// macOS: `SteamInRust.app` (unsigned, ad-hoc code signature) inside a
+/// macOS: `BLACKSITE.app` (unsigned, ad-hoc code signature) inside a
 /// disk image with a link to Applications, plus its checksum.
 #[cfg(target_os = "macos")]
 fn package_macos() -> Result {
     let root = root();
     let version = version(&root)?;
-    println!("Packaging SteamInRust {version} for macOS");
+    println!("Packaging BLACKSITE {version} for macOS");
     let pkg = root.join("target").join("package");
     let stage = pkg.join("stage");
     let dist = pkg.join("dist");
@@ -182,7 +182,7 @@ fn package_macos() -> Result {
     let app_bin = steam_rs_mac(true)?;
     let steamclient = steamclient_mac(true)?;
 
-    let app = stage.join("SteamInRust.app");
+    let app = stage.join("BLACKSITE.app");
     let (macos, resources) = (app.join("Contents").join("MacOS"), app.join("Contents").join("Resources"));
     for dir in [&macos, &resources] {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -349,7 +349,7 @@ fn info_plist(version: &str) -> String {
 	<key>CFBundleName</key>
 	<string>BLACKSITE</string>
 	<key>CFBundleDisplayName</key>
-	<string>SteamInRust</string>
+	<string>BLACKSITE</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.madonchik123.steaminrust</string>
 	<key>CFBundleExecutable</key>
