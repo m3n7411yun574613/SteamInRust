@@ -3,7 +3,7 @@
 //!   cargo xtask package          release in target/package/dist: the setup
 //!                                (with the app inside), a portable zip and
 //!                                SHA256SUMS.txt. The release workflows run it.
-//!                                On macOS: SteamInRust.app in a .dmg and
+//!                                On macOS: BLACKSITE.app in a .dmg and
 //!                                SHA256SUMS-macos.txt.
 //!   cargo xtask steamclient32    the 32-bit steamclient DLL for 32-bit games,
 //!     [--release]                where a debug/release build of the app finds it.
@@ -111,7 +111,7 @@ fn package() -> Result {
 fn package_windows() -> Result {
     let root = root();
     let version = version(&root)?;
-    println!("Packaging SteamInRust {version}");
+    println!("Packaging BLACKSITE {version}");
 
     let pkg = root.join("target").join("package");
     let stage = pkg.join("stage");
@@ -146,8 +146,8 @@ fn package_windows() -> Result {
     zip_dir(&stage, &payload)?;
 
     cargo(&root, &["build", "--release", "-p", "installer"], &[("SIR_PAYLOAD", payload.as_os_str())], None)?;
-    copy(&release.join("SteamInRust-Setup.exe"), &dist.join(format!("SteamInRust-Setup-{version}.exe")))?;
-    copy(&payload, &dist.join(format!("SteamInRust-{version}-portable.zip")))?;
+    copy(&release.join("SteamInRust-Setup.exe"), &dist.join(format!("BLACKSITE-Setup-{version}.exe")))?;
+    copy(&payload, &dist.join(format!("BLACKSITE-{version}-portable.zip")))?;
 
     // LF line endings and no BOM, like sha256sum writes.
     let mut files: Vec<_> = fs::read_dir(&dist).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
@@ -213,8 +213,8 @@ fn package_macos() -> Result {
     run(Command::new("codesign").args(["--force", "--deep", "--sign", "-"]).arg(&app))?;
     std::os::unix::fs::symlink("/Applications", stage.join("Applications")).map_err(|e| e.to_string())?;
 
-    let dmg = dist.join(format!("SteamInRust-{version}-macos.dmg"));
-    run(Command::new("hdiutil").args(["create", "-volname", "SteamInRust", "-fs", "HFS+", "-format", "UDZO", "-ov", "-srcfolder"]).arg(&stage).arg(&dmg))?;
+    let dmg = dist.join(format!("BLACKSITE-{version}-macos.dmg"));
+    run(Command::new("hdiutil").args(["create", "-volname", "BLACKSITE", "-fs", "HFS+", "-format", "UDZO", "-ov", "-srcfolder"]).arg(&stage).arg(&dmg))?;
 
     let bytes = fs::read(&dmg).map_err(|e| e.to_string())?;
     let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
@@ -347,7 +347,7 @@ fn info_plist(version: &str) -> String {
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>SteamInRust</string>
+	<string>BLACKSITE</string>
 	<key>CFBundleDisplayName</key>
 	<string>SteamInRust</string>
 	<key>CFBundleIdentifier</key>
@@ -369,7 +369,7 @@ fn info_plist(version: &str) -> String {
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>SteamInRust uses your microphone for Steam voice chat.</string>
+	<string>BLACKSITE uses your microphone for Steam voice chat.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License. Not affiliated with Valve.</string>
 	<key>CFBundleURLTypes</key>
