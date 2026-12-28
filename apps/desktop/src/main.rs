@@ -108,7 +108,7 @@ fn main() -> eframe::Result {
         persist_window: !app::offscreen(),
         // Our own title bar (see chrome.rs) instead of the Windows one.
         viewport: chrome::frame(viewport)
-            .with_title("SteamInRust")
+            .with_title("BLACKSITE")
             // Starts at sign-in size; the app resizes itself after sign-in.
             .with_inner_size([720.0, 470.0])
             // macOS: the GL setup is chosen with the first window; only a
@@ -118,5 +118,5 @@ fn main() -> eframe::Result {
             .with_icon(std::sync::Arc::new(egui::IconData { rgba: ui::brand::icon_rgba(256), width: 256, height: 256 })),
         ..Default::default()
     };
-    eframe::run_native("SteamInRust", options, Box::new(move |cc| Ok(Box::new(app::SteamApp::new(cc, link)))))
+    eframe::run_native("BLACKSITE", options, Box::new(move |cc| Ok(Box::new(app::SteamApp::new(cc, link)))))
 }

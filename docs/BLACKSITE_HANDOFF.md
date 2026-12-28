@@ -6,7 +6,7 @@
 
 ## Last verified repository state
 
-- Branch HEAD: `e344f96e26f85574f84b526de27935c2f3a1c542`
+- Branch HEAD before this batch: `392edd2a96b65c8cc1f0723aae4d314bbe1286a0`
 - Commit: `ci: remove duplicate BLACKSITE packaging workflow`
 - Parent: `677bd958dfdaa0950d7de71cf353834a7cd2ee28`
 - Fork `main`: `8041f626e56a0af322cc5914b0d2ca4bbaaad751` at audit time.
@@ -15,6 +15,8 @@
 - Upstream was not modified.
 
 ## Current CI state (audit snapshot)
+
+- Run #30 (`52337688248`) for `392edd2` ended cancelled. Its `pr-title` job failed because the PR title at run time was `design: ...`, a type not allowed by the workflow. The PR title is now `ui: BLACKSITE Division 09 monochrome client direction`; this is a title-policy failure, not a Rust compiler failure. Windows build was cancelled before `cargo build --workspace` ran. Do not treat this run as validation.
 
 - Latest CI run: #27, run ID `52328114407`, HEAD `e344f96e26f85574f84b526de27935c2f3a1c542`, queued.
 - Its jobs `pr-title`, `test`, `test-macos` were queued; no pass/fail result existed at audit time.
@@ -44,12 +46,12 @@
 
 ## Next actions (in order)
 
-1. Re-fetch branch HEAD, PR #1 and latest Actions runs; update this file if anything changed.
-2. Inspect CI run #27 and wait for terminal job conclusions; fetch failed job logs if any.
-3. Verify that the packaging job runs after tests and inspect artifacts from the same commit SHA.
-4. Review the current theme and shell diff for regression risks; add focused tests before broad refactors.
-5. Establish a Windows release-build performance baseline on a known machine.
-6. Continue the library and downloads audit; record each workflow as verified, partial, unverified or blocked.
+1. Complete BLACKSITE visible product branding (window, installer, icon and package names) while preserving Steam protocol/internal executable names and existing install directory for upgrade safety.
+2. Re-trigger and verify CI against the new head; inspect compiler output rather than inferring success.
+
+3. Review the current theme and shell diff for regression risks; add focused tests before broad refactors.
+4. Establish a Windows release-build performance baseline on a known machine.
+5. Continue the library and downloads audit; record each workflow as verified, partial, unverified or blocked.
 
 ## Session completion rule
 
