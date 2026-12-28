@@ -1153,36 +1153,65 @@ fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action
 
 /// One search box for everything: your games, your friends, and the store.
 fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &Theme, actions: &mut Vec<Action>) {
-    let q = app.search.trim().to_lowercase();
-    // Store games matching it, asked once typing pauses (the store's own
-    // data and content filter).
-    let query = app.search.trim().to_string();
+    // Prefixing a query with `>` switches the existing global search into
+    // a local command palette. It deliberately skips store suggestions and
+    // network work, so command lookup stays instant and cheap.
+    let command_mode = app.search.trim_start().starts_with('>');
+    let q = if command_mode {
+        app.search.trim_start().trim_start_matches('>').trim().to_lowercase()
+    } else {
+        app.search.trim().to_lowercase()
+    };
+    let query = if command_mode { String::new() } else { app.search.trim().to_string() };
     let now = ctx.input(|i| i.time);
-    let (games, loading) = {
+    let (games, loading) = if command_mode {
+        (Vec::new(), false)
+    } else {
         let env = extensions::Env { state: &app.state, local: &app.local, theme: &app.prefs.theme, zoom: app.prefs.zoom, client: &app.client, actions: &mut *actions };
         app.registry
             .with_ext::<crate::builtin::store::Store, _>("store", env, |st, cx| (st.suggestions_for(cx, &query, now).unwrap_or_default(), st.suggestions_loading(&query)))
             .unwrap_or_default()
     };
-    // The rows, in sections: (section title, icon, label, a store game, what a click does).
+    // A row carries its section, icon, label, optional store item and action.
     let mut rows: Vec<(&'static str, &'static str, String, Option<store::Item>, Action)> = Vec::new();
-    for e in crate::builtin::entries(&app.state, &app.local).into_iter().filter(|e| e.name.to_lowercase().contains(&q)).take(5) {
-        rows.push((t!("Your games"), icons::CONTROLLER, e.name.to_string(), None, Action::Navigate { page: "library".into(), arg: Some(e.app_id.to_string()) }));
+    if command_mode {
+        let commands = [
+            (t!("Library"), icons::BOOKS, "library"),
+            (t!("Downloads"), icons::DOWNLOAD, "downloads"),
+            (t!("Store"), icons::STORE, "store"),
+            (t!("Community"), icons::USERS_THREE, crate::builtin::community_home::PAGE),
+            (t!("Profile"), icons::USER_CIRCLE, "profile"),
+            (t!("Settings"), icons::GEAR, "settings"),
+            (t!("Inventory"), icons::BACKPACK, "inventory"),
+            (t!("Screenshots"), icons::IMAGE, crate::builtin::screenshots::PAGE),
+            (t!("Support"), icons::INFO, "support"),
+        ];
+        for (label, icon, page) in commands {
+            if label.to_lowercase().contains(&q) {
+                rows.push(("Commands", icon, label.to_string(), None, Action::Navigate { page: page.into(), arg: None }));
+            }
+        }
+    } else {
+        for e in crate::builtin::entries(&app.state, &app.local).into_iter().filter(|e| e.name.to_lowercase().contains(&q)).take(5) {
+            rows.push((t!("Your games"), icons::CONTROLLER, e.name.to_string(), None, Action::Navigate { page: "library".into(), arg: Some(e.app_id.to_string()) }));
+        }
+        for p in app.state.friend_list().into_iter().filter(|p| p.name.to_lowercase().contains(&q)).take(4) {
+            rows.push((t!("Friends"), icons::USER, p.name.clone(), None, Action::OpenChat(p.steam_id)));
+        }
+        for g in games.into_iter().take(5) {
+            let open = Action::Navigate { page: "store".into(), arg: Some(format!("app:{}", g.app_id)) };
+            rows.push((t!("Store"), icons::STORE, g.name.clone(), Some(g), open));
+        }
+        rows.push((t!("Store"), icons::SEARCH, t!("Search the store for “{q}”", q = app.search.trim()).to_string(), None, Action::Navigate { page: "store".into(), arg: Some(format!("search:{}", app.search.trim())) }));
     }
-    for p in app.state.friend_list().into_iter().filter(|p| p.name.to_lowercase().contains(&q)).take(4) {
-        rows.push((t!("Friends"), icons::USER, p.name.clone(), None, Action::OpenChat(p.steam_id)));
-    }
-    let nothing_here = rows.is_empty() && games.is_empty() && !loading;
-    for g in games.into_iter().take(5) {
-        let open = Action::Navigate { page: "store".into(), arg: Some(format!("app:{}", g.app_id)) };
-        rows.push((t!("Store"), icons::STORE, g.name.clone(), Some(g), open));
-    }
-    rows.push((t!("Store"), icons::SEARCH, t!("Search the store for “{q}”", q = app.search.trim()).to_string(), None, Action::Navigate { page: "store".into(), arg: Some(format!("search:{}", app.search.trim())) }));
+    let nothing_here = rows.is_empty() && (command_mode || (!loading && games.is_empty()));
     // The arrow keys move a selection through the rows; Enter opens it.
-    if app.search_sel.is_some_and(|i| i >= rows.len()) {
+    if rows.is_empty() {
+        app.search_sel = None;
+    } else if app.search_sel.is_some_and(|i| i >= rows.len()) {
         app.search_sel = Some(rows.len() - 1);
     }
-    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| app.search_sel.or(Some(rows.len() - 1)));
+    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| app.search_sel.or_else(|| rows.len().checked_sub(1)));
     let pad = t.padding_of(&t.components.menu_item).x;
     let area = egui::Area::new(egui::Id::unique("global-search"))
         .order(egui::Order::Foreground)
@@ -1193,6 +1222,12 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
                 let wide = if rows.iter().any(|r| r.3.is_some()) { t.dense(420.0) } else { 320.0 };
                 ui.set_width(anchor.width().max(wide).min(ctx.content_rect().right() - anchor.left() - 16.0).max(240.0));
                 ui.spacing_mut().item_spacing.y = 0.0;
+                if rows.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.add_space(pad - 6.0);
+                        ui.label(w::body_s(t, if command_mode { t!("No matching commands") } else { t!("No results") }, t.text_faint));
+                    });
+                }
                 let mut section = "";
                 for (i, (title, icon, label, game, _)) in rows.iter().enumerate() {
                     if *title != section {
