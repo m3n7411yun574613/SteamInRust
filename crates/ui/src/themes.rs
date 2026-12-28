@@ -436,6 +436,16 @@ mod tests {
     }
 
     #[test]
+    fn blacksite_is_the_default_and_original_theme_stays_available() {
+        let blacksite = builtin(DEFAULT_ID).unwrap();
+        let original = builtin(LEGACY_ID).unwrap();
+        assert_eq!(blacksite.name, "BLACKSITE / Division 09");
+        assert_eq!(original.id, LEGACY_ID);
+        assert_ne!(blacksite.bg, original.bg);
+        assert_eq!(blacksite.layout.game_card, crate::theme::CardStyle::Header);
+    }
+
+    #[test]
     fn every_builtin_round_trips_through_its_file() {
         for t in builtins() {
             let text = to_toml(&t);
