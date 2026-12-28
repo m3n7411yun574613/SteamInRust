@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  workflow_dispatch:
 
 # Newer rustup refuses a host tuple in rust-toolchain.toml's channel; this
 # picks the same GNU toolchain explicitly (it takes priority over the file).
@@ -84,7 +85,7 @@ jobs:
   # installed copies only update from published releases.
   preview:
     # Also package PR builds so the portable ZIP and setup EXE can be tried before merging.
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: windows-latest
     steps:
