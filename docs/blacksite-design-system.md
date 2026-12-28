@@ -101,7 +101,7 @@ A global palette for finding and acting on games, friends, pages and settings.
 
 ### 5.2 Operations
 
-A compact diagnostic center, opened on demand. **Initial page implemented:** Steam session, account name, active-download count, installed/owned game counts, Private Bytes and Working Set. Memory sampling runs at most once per second and only while this page is visible; CPU/GPU figures are deliberately omitted until measured reliably.
+A compact diagnostic center, opened on demand. **Initial page implemented:** Steam session, account name, active-download count, installed/owned game counts, Private Bytes, Working Set, texture-handle count and estimated texture-cache bytes. Memory/cache sampling runs at most once per second and only while this page is visible; CPU and total GPU memory are deliberately omitted until measured reliably. The texture number is an RGBA cache estimate, not a claim about driver/GPU allocation.
 
 - Steam session and network connection state.
 - Active downloads, upload/download rate, queue and disk activity.
