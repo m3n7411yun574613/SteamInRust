@@ -96,11 +96,12 @@ A global palette for finding and acting on games, friends, pages and settings.
 - Arrow-key navigation, Enter to execute, Esc to close; no mouse required.
 - `Ctrl+K` focuses the existing global search. Prefix a query with `>` to switch to local navigation commands; command lookup skips store suggestions and network work. This first slice is implemented in the shell.
 - Local index first. Network search may be offered as a separate result group; never block the palette waiting on the network.
+- The first command set includes the Operations page, registered as a hidden page so it does not clutter the main navigation.
 - Respect account permissions and existing Steam behavior. Do not expose hidden or private data.
 
 ### 5.2 Operations
 
-A compact diagnostic center, opened on demand.
+A compact diagnostic center, opened on demand. **Initial page implemented:** Steam session, account name, active-download count, installed/owned game counts, Private Bytes and Working Set. Memory sampling runs at most once per second and only while this page is visible; CPU/GPU figures are deliberately omitted until measured reliably.
 
 - Steam session and network connection state.
 - Active downloads, upload/download rate, queue and disk activity.
