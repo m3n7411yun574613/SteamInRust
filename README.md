@@ -7,7 +7,7 @@
   <a href="#screenshots"><b>Screenshots</b></a> ·
   <a href="#performance"><b>Benchmarks</b></a> ·
   <a href="#build-from-source"><b>Build</b></a> ·
-  <a href="docs/parity.md"><b>Parity</b></a> ·
+  <a href="docs/parity.md"><b>Parity</b></a> ·\n  <a href="docs/blacksite-design-system.md"><b>BLACKSITE Design</b></a> ·
   <a href="https://boosty.to/32tq"><b>Support</b></a> ·
   <a href="README.ru.md"><b>Русский</b></a>
 </p>
