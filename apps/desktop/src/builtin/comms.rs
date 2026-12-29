@@ -162,3 +162,41 @@ impl Extension for Comms {
             });
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn room(id: u64, voice: bool) -> model::ChatRoom {
+        model::ChatRoom { id, voice, ..Default::default() }
+    }
+
+    fn group(default_room: u64, rooms: Vec<model::ChatRoom>) -> model::ChatGroup {
+        model::ChatGroup { default_room, rooms, ..Default::default() }
+    }
+
+    #[test]
+    fn keeps_a_valid_default_room_even_when_another_voice_room_exists() {
+        let group = group(20, vec![room(10, true), room(20, false)]);
+        assert_eq!(preferred_room(&group), Some(20));
+    }
+
+    #[test]
+    fn falls_back_to_the_first_voice_room_when_default_is_missing() {
+        let group = group(99, vec![room(10, false), room(20, true), room(30, true)]);
+        assert_eq!(preferred_room(&group), Some(20));
+    }
+
+    #[test]
+    fn falls_back_to_the_first_room_when_no_voice_room_exists() {
+        let group = group(99, vec![room(10, false), room(20, false)]);
+        assert_eq!(preferred_room(&group), Some(10));
+    }
+
+    #[test]
+    fn returns_none_when_group_has_no_rooms() {
+        let group = group(0, Vec::new());
+        assert_eq!(preferred_room(&group), None);
+    }
+}
