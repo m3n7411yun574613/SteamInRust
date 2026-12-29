@@ -141,43 +141,128 @@ pub fn uninstall(dir: &Path, data: bool, p: &Shared) -> Result<(), String> {
         g.fraction = 0.2;
         g.file = i18n::tr_dyn("Removing shortcuts…");
     });
-    let _ = remove_shortcuts();
-    restore_steam_links(dir);
-    let _ = reg(&["delete", UNINSTALL_KEY, "/f"]);
-    // Startup entry, if the app added one.
-    let _ = reg(&["delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "SteamInRust", "/f"]);
+    remove_shortcuts()?;
+    restore_steam_links(dir)?;
+    delete_registry_key_if_present(UNINSTALL_KEY)?;
+    delete_registry_value_if_present(
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+        "SteamInRust",
+    )?;
+
     set(p, |g| {
         g.fraction = 0.4;
         g.file = i18n::tr_dyn("Removing files…");
     });
-    if let Ok(entries) = std::fs::read_dir(dir) {
-        for e in entries.flatten() {
-            let path = e.path();
-            if path.file_name().is_some_and(|n| n == UNINSTALL_EXE) {
-                continue;
-            }
-            let _ = if path.is_dir() { std::fs::remove_dir_all(&path) } else { std::fs::remove_file(&path) };
-            log(p, format!("Delete file: {}", path.display()));
-        }
-    }
+    let removed = remove_install_files(dir)?;
+    log(p, format!("Removed {removed} installation entries"));
+
     if data {
         set(p, |g| {
             g.fraction = 0.7;
             g.file = i18n::tr_dyn("Removing your settings…");
         });
-        for d in data_dirs() {
-            let _ = std::fs::remove_dir_all(d);
+        for path in data_dirs() {
+            if remove_directory_if_exists(&path)? {
+                log(p, format!("Removed user data: {}", path.display()));
+            }
         }
     }
-    // This program can't delete itself while running: a short-lived helper
-    // removes the folder a moment after we exit.
+
+    // The uninstaller cannot delete its own file while running. The helper
+    // waits for this process to exit and records a diagnostic if cleanup fails.
     schedule_delete(dir)?;
-    log(p, "Completed".into());
+    log(p, "Final installer-folder cleanup scheduled".into());
     set(p, |g| {
         g.fraction = 1.0;
         g.file = i18n::tr_dyn("Completed");
         g.done = true;
     });
+    Ok(())
+}
+
+/// Remove install contents but preserve the currently running uninstaller.
+/// file_type() deliberately avoids following directory symlinks.
+fn remove_install_files(dir: &Path) -> Result<usize, String> {
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut removed = 0usize;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("could not enumerate {}: {e}", dir.display()))?;
+        if entry.file_name() == UNINSTALL_EXE {
+            continue;
+        }
+        let path = entry.path();
+        let kind = entry.file_type().map_err(|e| format!("{}: {e}", path.display()))?;
+        let result = if kind.is_dir() {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        match result {
+            Ok(()) => removed += 1,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("could not remove {}: {error}", path.display())),
+        }
+    }
+    Ok(removed)
+}
+
+/// Remove a user-data directory, treating an already absent path as success.
+fn remove_directory_if_exists(path: &Path) -> Result<bool, String> {
+    match std::fs::remove_dir_all(path) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(format!("could not remove user data {}: {error}", path.display())),
+    }
+}
+
+/// Remove a shortcut without hiding permission or I/O errors.
+fn remove_file_if_exists(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("could not remove {}: {error}", path.display())),
+    }
+}
+
+fn registry_error(output: &std::process::Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if stderr.is_empty() {
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    } else {
+        stderr
+    }
+}
+
+fn is_registry_missing(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    message.contains("unable to find") || message.contains("cannot find") || message.contains("not found")
+}
+
+fn registry_query_exists(args: &[&str]) -> Result<bool, String> {
+    let output = reg_output(args)?;
+    if output.status.success() {
+        Ok(true)
+    } else {
+        let detail = registry_error(&output);
+        if is_registry_missing(&detail) {
+            Ok(false)
+        } else {
+            Err(format!("reg {} failed: {detail}", args.join(" ")))
+        }
+    }
+}
+
+fn delete_registry_key_if_present(key: &str) -> Result<(), String> {
+    if registry_query_exists(&["query", key])? {
+        reg_checked(&["delete", key, "/f"])?;
+    }
+    Ok(())
+}
+
+fn delete_registry_value_if_present(key: &str, value: &str) -> Result<(), String> {
+    if registry_query_exists(&["query", key, "/v", value])? {
+        reg_checked(&["delete", key, "/v", value, "/f"])?;
+    }
     Ok(())
 }
 
@@ -278,21 +363,41 @@ fn register(dir: &Path) -> Result<(), String> {
 }
 
 /// If the app took over `steam://` links, give them back.
-fn restore_steam_links(dir: &Path) {
-    let Some(out) = reg(&["query", STEAM_LINK_KEY, "/ve"]) else { return };
-    let ours = out.to_lowercase().contains(&dir.display().to_string().to_lowercase());
-    if !ours {
-        return;
+fn restore_steam_links(dir: &Path) -> Result<(), String> {
+    let output = reg_output(&["query", STEAM_LINK_KEY, "/ve"])?;
+    if !output.status.success() {
+        let detail = registry_error(&output);
+        if is_registry_missing(&detail) {
+            return Ok(());
+        }
+        return Err(format!("could not inspect the current steam:// handler: {detail}"));
     }
-    let backup = directories::ProjectDirs::from("dev", "SteamInRust", "SteamInRust").and_then(|d| std::fs::read_to_string(d.config_dir().join("steam-protocol-backup.txt")).ok());
+    let current = String::from_utf8_lossy(&output.stdout);
+    let ours = current.to_lowercase().contains(&dir.display().to_string().to_lowercase());
+    if !ours {
+        return Ok(());
+    }
+    let backup_path = directories::ProjectDirs::from("dev", "SteamInRust", "SteamInRust")
+        .map(|d| d.config_dir().join("steam-protocol-backup.txt"));
+    let backup = match backup_path {
+        Some(path) => match std::fs::read_to_string(&path) {
+            Ok(value) => Some(value),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(format!("could not read previous steam:// handler backup {}: {error}", path.display())),
+        },
+        None => None,
+    };
     match backup.filter(|b| !b.trim().is_empty()) {
         Some(old) => {
-            let _ = reg(&["add", STEAM_LINK_KEY, "/ve", "/d", old.trim(), "/f"]);
+            reg_checked(&["add", STEAM_LINK_KEY, "/ve", "/d", old.trim(), "/f"])
+                .map_err(|e| format!("could not restore the previous steam:// handler: {e}"))?;
         }
         None => {
-            let _ = reg(&["delete", r"HKCU\Software\Classes\steam", "/f"]);
+            reg_checked(&["delete", r"HKCU\Software\Classes\steam", "/f"])
+                .map_err(|e| format!("could not remove the BLACKSITE steam:// handler: {e}"))?;
         }
     }
+    Ok(())
 }
 
 fn start_menu_link() -> PathBuf {
@@ -306,8 +411,8 @@ fn desktop_dir() -> Result<PathBuf, String> {
 }
 
 fn remove_shortcuts() -> Result<(), String> {
-    let _ = std::fs::remove_file(start_menu_link());
-    let _ = std::fs::remove_file(desktop_dir()?.join("SteamInRust.lnk"));
+    remove_file_if_exists(&start_menu_link())?;
+    remove_file_if_exists(&desktop_dir()?.join("SteamInRust.lnk"))?;
     Ok(())
 }
 
@@ -328,11 +433,12 @@ fn schedule_delete(dir: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // Waits until this uninstaller has closed, then removes the folder.
+        // Wait for this uninstaller to exit, retry removal, and leave a
+        // diagnostic in %TEMP% rather than silently pretending cleanup worked.
         let script = format!(
-            "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; for ($i = 0; $i -lt 20; $i++) {{ Start-Sleep -Milliseconds 500; Remove-Item -LiteralPath '{dir}' -Recurse -Force -ErrorAction SilentlyContinue; if (-not (Test-Path -LiteralPath '{dir}')) {{ break }} }}",
+            "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; $lastError = ''; for ($i = 0; $i -lt 20; $i++) {{ Start-Sleep -Milliseconds 500; try {{ Remove-Item -LiteralPath '{dir}' -Recurse -Force -ErrorAction Stop }} catch {{ $lastError = $_.Exception.Message }}; if (-not (Test-Path -LiteralPath '{dir}')) {{ break }} }}; if (Test-Path -LiteralPath '{dir}') {{ $log = Join-Path $env:TEMP 'BLACKSITE-Uninstall.log'; Set-Content -LiteralPath $log -Value ('BLACKSITE could not remove the final install folder: {dir}. ' + $lastError) -Encoding UTF8 }}",
             pid = std::process::id(),
-            dir = dir.display().to_string().replace('\\'', "''")
+            dir = dir.display().to_string().replace('\'', "''")
         );
         std::process::Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
@@ -345,6 +451,7 @@ fn schedule_delete(dir: &Path) -> Result<(), String> {
     let _ = dir;
     Ok(())
 }
+
 /// The language picked in setup becomes the app's language on its first
 /// start (the app reads this file only while it has no saved choice).
 pub fn save_language(code: &str) {
@@ -380,9 +487,27 @@ fn hidden(cmd: &mut std::process::Command) -> &mut std::process::Command {
     cmd
 }
 
+fn reg_output(args: &[&str]) -> Result<std::process::Output, String> {
+    hidden(std::process::Command::new("reg").args(args))
+        .output()
+        .map_err(|e| format!("could not run reg.exe: {e}"))
+}
+
 fn reg(args: &[&str]) -> Option<String> {
-    let out = hidden(std::process::Command::new("reg").args(args)).output().ok()?;
+    let out = reg_output(args).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn reg_checked(args: &[&str]) -> Result<(), String> {
+    let out = reg_output(args)?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let detail = if stderr.is_empty() { stdout } else { stderr };
+        Err(format!("reg {} failed: {detail}", args.join(" ")))
+    }
 }
 
 fn powershell(script: &str) -> Result<String, String> {
@@ -423,4 +548,38 @@ mod tests {
 
         std::fs::remove_dir_all(dir).unwrap();
     }
+    #[test]
+    fn remove_install_files_keeps_uninstaller_and_removes_nested_payload() {
+        let dir = test_path("remove-install-files");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("nested")).unwrap();
+        std::fs::write(dir.join(APP_EXE), b"app").unwrap();
+        std::fs::write(dir.join(UNINSTALL_EXE), b"uninstaller").unwrap();
+        std::fs::write(dir.join("nested").join("payload.bin"), b"payload").unwrap();
+
+        assert_eq!(remove_install_files(&dir).unwrap(), 2);
+        assert!(dir.join(UNINSTALL_EXE).is_file());
+        assert!(!dir.join(APP_EXE).exists());
+        assert!(!dir.join("nested").exists());
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn remove_directory_if_exists_is_idempotent() {
+        let dir = test_path("remove-user-data");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        assert!(remove_directory_if_exists(&dir).unwrap());
+        assert!(!remove_directory_if_exists(&dir).unwrap());
+    }
+
+    #[test]
+    fn registry_missing_detection_does_not_hide_access_errors() {
+        assert!(is_registry_missing("ERROR: The system was unable to find the specified registry key or value."));
+        assert!(is_registry_missing("The system cannot find the file specified."));
+        assert!(!is_registry_missing("ERROR: Access is denied."));
+    }
+
 }
