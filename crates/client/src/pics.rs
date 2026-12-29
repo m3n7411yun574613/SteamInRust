@@ -577,7 +577,7 @@ mod tests {
         let legacy_text = r#""appinfo" { "common" {
             "name" "Open Beta" "type" "demo"
             "library_assets" { "library_capsule" { "english" "legacy-only/library_capsule.jpg" } }
-        } } }"#;
+        } }"#;
         let demo = super::parse_app(900002, legacy_text).unwrap();
         assert_eq!(demo.kind, "demo");
         assert!(demo.store_assets);
