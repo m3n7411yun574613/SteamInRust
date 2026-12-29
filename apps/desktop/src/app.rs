@@ -204,7 +204,8 @@ impl Default for Prefs {
             disabled: Vec::new(),
             ext_data: HashMap::new(),
             page: "library".into(),
-            overlay_enabled: true,
+            // BLACKSITE ships without the Steam-style overlay enabled.
+            overlay_enabled: false,
             overlay_hotkey: crate::overlay::DEFAULT_HOTKEY.into(),
             screenshot_hotkey: crate::overlay::DEFAULT_SCREENSHOT_KEY.into(),
             auto_login: None,
@@ -886,7 +887,8 @@ impl SteamApp {
                 Action::MarkRead(id) => {
                     self.state.unread.remove(&id);
                 }
-                Action::ToggleOverlay => self.overlay.toggle(),
+                // The overlay is intentionally disabled in the BLACKSITE first release.
+                Action::ToggleOverlay => {},
                 Action::JoinGame { app_id, connect } => {
                     let now = ctx.input(|i| i.time);
                     if let Err(msg) = client::safe_connect_args(&connect) {
@@ -1429,19 +1431,15 @@ impl SteamApp {
         self.flags.clone()
     }
 
-    /// Give the overlay (and the next game's steamclient) the shortcut and the
-    /// screenshot key.
+    /// Keep the in-game screenshot shortcut in sync with Settings.
     fn apply_hotkeys(&mut self) {
-        self.overlay.set_hotkey(&self.prefs.overlay_hotkey);
-        client::ingame::set_hotkey(&self.prefs.overlay_hotkey);
         client::ingame::set_screenshot_hotkey(&self.prefs.screenshot_hotkey);
     }
 }
 
 impl eframe::App for SteamApp {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        // Transparent so the overlay window can see through; the main window
-        // paints its own background.
+        // The main window paints its own background.
         [0.0, 0.0, 0.0, 0.0]
     }
 
@@ -1568,7 +1566,6 @@ impl eframe::App for SteamApp {
             // Keep the friends window, overlay and notifications alive while hidden.
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
             crate::friends_window::show(self, &ctx, &mut actions);
-            crate::overlay::show(self, &ctx, &mut actions);
             crate::launch_popup::show(self, &ctx);
             crate::tray::show(self, &ctx);
             self.apply_actions(&ctx, actions);
@@ -1632,7 +1629,6 @@ impl eframe::App for SteamApp {
         if signed_in && self.bigpicture.active {
             crate::bigpicture::show(self, ui, &mut actions);
             crate::friends_window::show(self, &ctx, &mut actions);
-            crate::overlay::show(self, &ctx, &mut actions);
             crate::launch_popup::show(self, &ctx);
             crate::tray::show(self, &ctx);
         } else if signed_in {
@@ -1647,7 +1643,6 @@ impl eframe::App for SteamApp {
             crate::shell::friend_dialogs(self, &ctx);
             crate::shell::new_look_prompt(self, &ctx, &mut actions);
             crate::friends_window::show(self, &ctx, &mut actions);
-            crate::overlay::show(self, &ctx, &mut actions);
             crate::launch_popup::show(self, &ctx);
             crate::tray::show(self, &ctx);
             #[cfg(target_os = "macos")]
