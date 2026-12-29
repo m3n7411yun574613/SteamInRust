@@ -1,48 +1,48 @@
-# BLACKSITE — Steam Dark
-# Steam's desktop-client layout, with a restrained dark palette.
+# BLACKSITE — True Dark
+# Neutral graphite / near-black Steam desktop theme. No blue tint.
 format = 1
 id = "blacksite"
-name = "BLACKSITE — Steam Dark"
+name = "BLACKSITE — True Dark"
 author = "BLACKSITE Project"
-version = "0.2.0"
+version = "0.3.0"
 extends = "client"
 preview = "preview.svg"
 
 [tokens]
 dark = true
-bg = "#171D25"
-chrome = "#171D24"
-surface = "#23262E"
-surface_hover = "#3D4450"
-raised = "#272D36"
-tertiary = "#192435"
-border = "#323B48"
-text = "#DCDEDF"
-text_dim = "#A5ADB8"
-text_faint = "#727D8A"
-accent = "#1A9FFF"
-accent_2 = "#1386F1"
-on_accent = "#FFFFFF"
-play = "#59BF40"
-online = "#6DCFF6"
-in_game = "#90BA3C"
-away = "#C1B15F"
-danger = "#C15755"
-price = "#BEEE11"
-price_new = "#BEEE11"
-price_old = "#738895"
-discount = "#4C6B22"
-discount_text = "#BEEE11"
-radius = 4
+bg = "#111213"
+chrome = "#151617"
+surface = "#1B1D1F"
+surface_hover = "#292C2F"
+raised = "#222426"
+tertiary = "#181A1B"
+border = "#303336"
+text = "#E6E7E8"
+text_dim = "#A6AAAD"
+text_faint = "#777D81"
+accent = "#B8BEC2"
+accent_2 = "#D2D5D7"
+on_accent = "#111213"
+play = "#75B84A"
+online = "#86B96B"
+in_game = "#A0B66A"
+away = "#B7A66A"
+danger = "#C65B57"
+price = "#B9D64A"
+price_new = "#B9D64A"
+price_old = "#858B8F"
+discount = "#435B2C"
+discount_text = "#C2DF64"
+radius = 3
 radius_small = 2
 
 [backgrounds]
-page = "#171D25"
-store = "#1B2838"
-library = "#2D333C"
-community = "#1B2838"
-profile = "#171D25"
-downloads = { radial = ["#38404B", "#23262E"], center = [0, 0], end = 1 }
+page = "#111213"
+store = "#17191A"
+library = "#1D1F21"
+community = "#17191A"
+profile = "#111213"
+downloads = { radial = ["#292C2F", "#17191A"], center = [0, 0], end = 1 }
 
 [images]
 logo = "images/mark.svg"
