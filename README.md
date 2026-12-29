@@ -25,6 +25,8 @@
 
 # SteamInRust
 
+> **BLACKSITE experimental branch:** Russian-first product docs and current validation status are available in [README.ru.md](README.ru.md), [BLACKSITE_STATUS.md](BLACKSITE_STATUS.md), [INSTALL.md](INSTALL.md), and [TESTING.md](TESTING.md). The CS2 headless path still requires the official Steam runtime for authentication, Steamworks and VAC.
+
 A native, unofficial Steam desktop client written in Rust with [egui](https://github.com/emilk/egui). No Chromium, no `steamwebhelper.exe` swarm—one GPU-rendered process that talks directly to Steam's servers.
 
 - **Single process, low footprint** — ~104 MB idle private memory in v0.21.0 vs ~1 GB for Steam, ~2.5 s cold start.

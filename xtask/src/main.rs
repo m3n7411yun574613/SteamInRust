@@ -140,7 +140,21 @@ fn package_windows() -> Result {
         eprintln!("warning: no 32-bit MinGW found: 32-bit games will start without Steam features (no steamclient32.dll).");
     }
     copy(&root.join("LICENSE"), &stage.join("LICENSE"))?;
+    copy(&root.join("LICENSE-MIT-HISTORICAL"), &stage.join("LICENSE-MIT-HISTORICAL"))?;
     copy(&root.join("README.md"), &stage.join("README.md"))?;
+    // Russian-first BLACKSITE documentation must ship with Setup and Portable.
+    for name in [
+        "README.ru.md",
+        "BLACKSITE_STATUS.md",
+        "ROADMAP.md",
+        "TESTING.md",
+        "ARCHITECTURE.md",
+        "BLACKSITE_CHANGELOG.md",
+        "INSTALL.md",
+        "TROUBLESHOOTING.md",
+    ] {
+        copy(&root.join(name), &stage.join(name))?;
+    }
 
     let payload = pkg.join("payload.zip");
     zip_dir(&stage, &payload)?;
