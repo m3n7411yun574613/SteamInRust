@@ -1,7 +1,7 @@
 # BLACKSITE — Performance Ledger
 
-**Updated:** 2026-12-28  
-**Current branch HEAD at audit:** `e344f96e26f85574f84b526de27935c2f3a1c542`
+**Updated:** 2026-12-30  
+**Current branch HEAD at audit:** `38943c08a4cbbb8843f6be017709310ed42bcd98`
 
 ## Measurement status
 
@@ -82,4 +82,4 @@ The snapshot includes BLACKSITE and the allowlisted Steam runtime processes, exc
 The CS2 report now prefers Windows `PROCESS_MEMORY_COUNTERS_EX2::PrivateWorkingSetSize` as the physical-RAM target, with ordinary Working Set and Private Commit logged separately. If EX2 is unavailable on the OS, the private-working-set metric is explicitly marked unavailable; it is not inferred from Private Bytes.
 
 
-The game-side D3D11/D3D12 overlay hook startup is disabled in the Steam client DLL. This avoids injecting the renderer/input hook path into CS2; screenshot IPC remains available. The separate desktop overlay UI is not yet removed.
+The game-side D3D11/D3D12 overlay hook startup is disabled in the Steam client DLL. The desktop overlay UI is disabled in the first-release flow, including its Big Picture toggle; screenshot controls and screenshot IPC remain. The overlay module and some lifecycle state are still compiled, so this is a UI/runtime disablement rather than a complete source/dependency deletion.

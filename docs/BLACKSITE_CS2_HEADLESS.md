@@ -11,7 +11,7 @@
 4. It requests termination only for `steamwebhelper.exe` descendants of that exact Steam process. It does not terminate `steam.exe`, the game, anti-cheat services, or unrelated WebHelper processes.
 5. After a short settling interval it reports remaining WebHelper descendants and an aggregate memory snapshot.
 
-BLACKSITE's game-side D3D11/D3D12 overlay hooks are disabled: the game DLL no longer starts the injected renderer or its input hooks. The private overlay IPC module remains compiled only because the Steam screenshots interface reports screenshot results through it. The desktop client still contains its separate overlay UI; this commit does not claim that the entire desktop overlay has been removed.
+BLACKSITE's game-side D3D11/D3D12 overlay hooks are disabled: the game DLL no longer starts the injected renderer or its input hooks. The desktop overlay window is also disabled in the first-release UI: its rendering calls and settings controls are removed from the desktop flow, and legacy saved preferences are forced off. The private overlay IPC module remains compiled because the Steam screenshots interface reports screenshot results through it; some internal overlay state is still retained for game lifecycle compatibility.
 
 An already-running Steam session is left untouched. The trim is best-effort: Steam may recreate a browser helper, and the report exposes that result rather than repeatedly killing a process that the client may need.
 
