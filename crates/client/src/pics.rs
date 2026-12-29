@@ -565,7 +565,7 @@ mod tests {
             "header_image" { "english" "head/header.jpg" }
             "library_assets" { "library_capsule" { "english" "legacy/library_capsule.jpg" } }
             "library_assets_full" { "library_capsule" { "image" { "english" "full/library_capsule.jpg" } } }
-        } } }"#;
+        } }"#;
         let app = super::parse_app(900001, text).unwrap();
         assert!(super::LIBRARY_TYPES.contains(&app.kind.as_str()));
         assert!(app.store_assets);
