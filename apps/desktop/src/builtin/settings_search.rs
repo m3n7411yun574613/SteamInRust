@@ -175,7 +175,7 @@ mod tests {
             let mut out = egui.run_ui(raw, |ui| {
                 let mut ctx = Ctx::new(&state, &local, &theme, 1.0, &client, &mut registry, &mut actions);
                 target(ui, "FPS counter");
-                settings::overlay(ui, &theme, &mut ctx, &flags);
+                settings::screenshots(ui, &theme, &flags);
                 assert!(ui.data(|d| d.get_temp::<&'static str>(target_id())).is_none());
                 target(ui, "New chat messages");
                 settings::notifications(ui, &theme, &flags);
