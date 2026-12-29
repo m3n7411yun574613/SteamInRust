@@ -259,6 +259,7 @@ mod registry {
             data_size: u32,
         ) -> i32;
         fn RegDeleteTreeW(key: isize, sub_key: *const u16) -> i32;
+        fn RegDeleteKeyW(key: isize, sub_key: *const u16) -> i32;
         fn RegDeleteKeyValueW(key: isize, sub_key: *const u16, value_name: *const u16) -> i32;
     }
 
@@ -343,10 +344,18 @@ mod registry {
     pub fn delete_tree(key: &str) -> Result<(), String> {
         let key = relative_key(key)?;
         let code = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key.as_ptr()) };
-        if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
+        if super::is_missing_registry_code(code) {
+            return Ok(());
+        }
+        check("delete registry tree contents", code)?;
+
+        // RegDeleteTreeW clears values and descendants but leaves the named
+        // root key itself, so remove that empty key in a second operation.
+        let code = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, key.as_ptr()) };
+        if super::is_missing_registry_code(code) {
             Ok(())
         } else {
-            check("delete registry tree", code)
+            check("delete registry key", code)
         }
     }
 
@@ -724,6 +733,24 @@ mod tests {
         assert!(is_missing_registry_code(3));
         assert!(!is_missing_registry_code(5)); // ERROR_ACCESS_DENIED
         assert!(!is_missing_registry_code(87)); // ERROR_INVALID_PARAMETER
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn deleting_registry_tree_removes_the_named_root_key() {
+        let key = format!(
+            r"HKCU\Software\BLACKSITE-Registry-Test-{}",
+            std::process::id()
+        );
+        registry::set_string(&key, "", "temporary test value").unwrap();
+        assert_eq!(
+            registry::read_string(&key, "").unwrap(),
+            Some("temporary test value".to_string())
+        );
+
+        registry::delete_tree(&key).unwrap();
+
+        assert_eq!(registry::read_string(&key, "").unwrap(), None);
     }
 
     #[test]
