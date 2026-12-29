@@ -1106,7 +1106,9 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
     // may recreate CEF helpers; the report records whether it did.
     #[cfg(windows)]
     if ours && app_id.to_string() == "730" {
-        if let Some(pid) = win::reg_dword(ACTIVE, "pid").filter(|pid| win::is_steam_process(*pid)) {
+        if std::env::var_os("BLACKSITE_KEEP_STEAMWEBHELPER").is_some() {
+            tracing::info!("CS2 headless Steam trim disabled by BLACKSITE_KEEP_STEAMWEBHELPER");
+        } else if let Some(pid) = win::reg_dword(ACTIVE, "pid").filter(|pid| win::is_steam_process(*pid)) {
             let report = crate::steam_process::trim_webhelpers_and_measure(pid);
             const MIB: u64 = 1024 * 1024;
             tracing::info!(
@@ -1118,6 +1120,12 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
                 report.private_bytes as f64 / MIB as f64,
                 report.working_set_bytes as f64 / MIB as f64,
             );
+            if report.inaccessible_processes > 0 {
+                tracing::warn!(
+                    "CS2 memory total is incomplete: Windows denied memory queries for {} Steam/BLACKSITE processes",
+                    report.inaccessible_processes,
+                );
+            }
             if report.private_bytes > 150 * MIB {
                 tracing::warn!(
                     "CS2 background memory budget exceeded: {:.1} MiB private commit; target is 150 MiB",
