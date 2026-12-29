@@ -55,6 +55,8 @@ pub mod support;
 mod pics;
 #[cfg(windows)]
 mod process_access;
+#[cfg(windows)]
+mod steam_process;
 mod session;
 pub mod state;
 pub mod store;

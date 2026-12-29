@@ -1100,6 +1100,34 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
         return Err("Steam didn't start the game. Check the Steam window for a message.".into());
     }
     started();
+    // CS2 only: once Valve reports the game as running, remove the browser
+    // helpers from the Steam instance BLACKSITE launched. An already-running
+    // user Steam session is never modified. This is best-effort because Steam
+    // may recreate CEF helpers; the report records whether it did.
+    #[cfg(windows)]
+    if ours && app_id.to_string() == "730" {
+        if let Some(pid) = win::reg_dword(ACTIVE, "pid").filter(|pid| win::is_steam_process(*pid)) {
+            let report = crate::steam_process::trim_webhelpers_and_measure(pid);
+            const MIB: u64 = 1024 * 1024;
+            tracing::info!(
+                "CS2 headless Steam trim: stopped {} webhelpers, {} remain; measured {} processes ({} inaccessible); private {:.1} MiB, working set {:.1} MiB (Steam runtime + BLACKSITE, CS2 excluded)",
+                report.terminated_webhelpers,
+                report.remaining_webhelpers,
+                report.measured_processes,
+                report.inaccessible_processes,
+                report.private_bytes as f64 / MIB as f64,
+                report.working_set_bytes as f64 / MIB as f64,
+            );
+            if report.private_bytes > 150 * MIB {
+                tracing::warn!(
+                    "CS2 background memory budget exceeded: {:.1} MiB private commit; target is 150 MiB",
+                    report.private_bytes as f64 / MIB as f64,
+                );
+            }
+        } else {
+            tracing::warn!("CS2 headless Steam trim skipped: the active Steam PID could not be verified");
+        }
+    }
     if ours && cfg!(windows) {
         close_steam_when_idle(exe);
     }
