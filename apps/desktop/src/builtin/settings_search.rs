@@ -51,6 +51,7 @@ const SETTINGS: &[Hit] = {
         (Folders, "Installed games"),
         (Cloud, "Steam Cloud"),
         (Screenshots, "Screenshots"),
+        (Screenshots, "Take a screenshot"),
         (Screenshots, "FPS counter"),
         (Accessibility, "Interface size"),
         (Accessibility, "Scroll speed"),
