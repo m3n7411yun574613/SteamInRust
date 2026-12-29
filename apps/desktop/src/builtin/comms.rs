@@ -391,7 +391,7 @@ impl Comms {
                     ui.label(w::body_s(theme, phase, theme.text_dim));
                 });
             });
-            if call.state_has_talking() {
+            if call.people.iter().any(|person| person.talking) {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
             }
             if let Some(problem) = &call.mic_problem {
