@@ -171,7 +171,7 @@ pub fn uninstall(dir: &Path, data: bool, p: &Shared) -> Result<(), String> {
     }
     // This program can't delete itself while running: a short-lived helper
     // removes the folder a moment after we exit.
-    schedule_delete(dir);
+    schedule_delete(dir)?;
     log(p, "Completed".into());
     set(p, |g| {
         g.fraction = 1.0;
@@ -324,7 +324,7 @@ fn shortcut(link: &Path, target: &Path) -> Result<(), String> {
     powershell(&script).map(|_| ())
 }
 
-fn schedule_delete(dir: &Path) {
+fn schedule_delete(dir: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -332,14 +332,19 @@ fn schedule_delete(dir: &Path) {
         let script = format!(
             "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; for ($i = 0; $i -lt 20; $i++) {{ Start-Sleep -Milliseconds 500; Remove-Item -LiteralPath '{dir}' -Recurse -Force -ErrorAction SilentlyContinue; if (-not (Test-Path -LiteralPath '{dir}')) {{ break }} }}",
             pid = std::process::id(),
-            dir = dir.display().to_string().replace('\'', "''")
+            dir = dir.display().to_string().replace('\\'', "''")
         );
-        let _ = std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script]).creation_flags(0x0800_0000 | 0x0000_0008).spawn();
+        std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(0x0800_0000 | 0x0000_0008)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("could not schedule removal of {}: {e}", dir.display()))?;
     }
     #[cfg(not(windows))]
     let _ = dir;
+    Ok(())
 }
-
 /// The language picked in setup becomes the app's language on its first
 /// start (the app reads this file only while it has no saved choice).
 pub fn save_language(code: &str) {
