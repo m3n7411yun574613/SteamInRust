@@ -373,6 +373,8 @@ impl SteamApp {
             cc.egui_ctx.set_embed_viewports(true);
         }
         let mut prefs: Prefs = cc.storage.and_then(|s| eframe::get_value(s, "prefs")).unwrap_or_default();
+        // Do not restore an old Steam-style overlay preference in BLACKSITE.
+        prefs.overlay_enabled = false;
         // The user's own themes (Settings → Appearance lists them).
         ui::themes::set_user_dir(client::store::config_dir().join("themes"));
         // Settings from before theme packages: the matching package.

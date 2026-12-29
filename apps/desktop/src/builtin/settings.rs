@@ -278,7 +278,7 @@ impl Extension for Settings {
                     Section::Store => group(ui, &t, t!("Store Preferences"), |ui| {
                         ctx.settings_for("store", ui);
                     }),
-                    Section::Screenshots => screenshots(ui, &t, ctx, &self.flags),
+                    Section::Screenshots => screenshots(ui, &t, &self.flags),
                     Section::Controller => controller_section(ui, &t, &self.controller_fw),
                     Section::Folders => {
                         folders(ui, &t, ctx);
@@ -1301,7 +1301,7 @@ fn interface(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags, handler
     *flags.lock().unwrap() = f;
 }
 
-fn screenshots(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags) {
+fn screenshots(ui: &mut Ui, t: &Theme, flags: &SharedFlags) {
     group(ui, t, t!("Screenshots"), |ui| {
         ui.add(egui::Label::new(w::body_m(
             t,
