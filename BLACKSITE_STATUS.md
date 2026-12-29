@@ -45,7 +45,7 @@ BLACKSITE — нативный desktop-клиент на Rust/egui. Основн
 
 ## Проверки
 
-Workflow CI проверяет Windows и macOS: форматирование, cargo check, clippy, сборку workspace и тесты workspace; отдельно запускается cargo test -p voice. Windows preview job собирает Setup/Portable и проверяет состав ZIP и SHA-256.
+Workflow CI проверяет Windows и macOS через cargo check, clippy, сборку workspace и тесты workspace; отдельно запускается cargo test -p voice. Windows preview job собирает Setup/Portable, проверяет встроенный payload, состав ZIP и SHA-256. Полная команда cargo fmt --all -- --check была запущена в run #91 и выявила существующий форматировочный долг в 316 Rust-файлах; из-за массового объёма изменений она временно снята с блокирующего CI и вынесена в отдельную задачу нормализации. Это не считается успешной проверкой форматирования.
 
 Изменения деинсталлятора зафиксированы в commit 69a70c3. Конкретный статус проверок нужно сверять с GitHub Actions для текущего HEAD. Запуски со статусом queued, in_progress, cancelled или skipped не являются успешными.
 

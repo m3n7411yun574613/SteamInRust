@@ -385,7 +385,7 @@ fn info_plist(version: &str) -> String {
 	<key>NSMicrophoneUsageDescription</key>
 	<string>BLACKSITE uses your microphone for Steam voice chat.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>MIT License. Not affiliated with Valve.</string>
+	<string>GPL-3.0-or-later. Derived from SteamInRust; not affiliated with Valve.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

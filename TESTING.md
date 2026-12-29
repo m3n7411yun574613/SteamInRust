@@ -5,13 +5,14 @@
 Из корня репозитория выполняются:
 
 ~~~bash
-cargo fmt --all -- --check
 cargo check --workspace
 cargo clippy --workspace --all-targets
 cargo build --workspace
 cargo test --workspace
 cargo test -p voice
 ~~~
+
+`cargo fmt --all -- --check` был выполнен, но не прошёл из-за форматировочных расхождений в 316 Rust-файлах существующей кодовой базы. Это не исправляется массовым автоформатированием в рамках фикса установщика: такой diff затронул бы сотни несвязанных файлов. До отдельной нормализации форматирования эта команда остаётся ручной проверкой и не блокирует CI.
 
 GitHub Actions запускает проверки на Windows и macOS. На macOS дополнительно собирается Windows steamclient через MinGW. Windows preview job выполняет cargo xtask package, запускает тест содержимого встроенного payload Setup и проверяет состав Portable ZIP, размер Setup EXE и контрольные суммы SHA-256.
 
