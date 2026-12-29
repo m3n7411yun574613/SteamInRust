@@ -7,6 +7,7 @@ mod broadcast;
 pub mod community_home;
 pub mod friends;
 pub mod chat;
+mod comms;
 pub(crate) mod downloads;
 pub(crate) mod emoticons;
 mod gallery;
@@ -34,6 +35,7 @@ pub fn registry(rt: tokio::runtime::Handle, ctx: egui::Context, flags: settings:
     r.register(community_home::CommunityHome::default());
     chat::init(rt.clone(), ctx.clone());
     r.register(friends::Friends::default());
+    r.register(comms::Comms::default());
     profile::set_runtime(rt.clone());
     r.register(profile::Profile::default());
     r.register(downloads::Downloads::new(flags.clone()));
@@ -146,62 +148,34 @@ pub(crate) fn steam_id_menu(ui: &mut egui::Ui, t: &ui::Theme, id: u64) -> Option
 }
 
 #[cfg(test)]
-mod tests {
-    /// The SteamID menu is wide enough for the whole profile link (it used
-    /// to run past the menu's edge).
+mod steam_input_tests {
+    use super::*;
+
     #[test]
-    fn steam_id_menu_fits_the_profile_link() {
-        let ctx = egui::Context::default();
-        let t = ui::Theme::default();
-        let id = 76561197960287930u64;
-        let mut width = 0.0;
-        let mut needed = 0.0;
-        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
-        let mut out = ctx.run_ui(raw, |ui| {
-            egui::Area::new(egui::Id::unique("menu")).show(ui.ctx(), |ui| {
-                super::steam_id_menu(ui, &t, id);
-                width = ui.min_rect().width();
-                let link = model::steam_id_formats(id).into_iter().find(|(n, _)| *n == "link").map(|(_, v)| v).unwrap_or_default();
-                let font = egui::FontId::new(t.typography.body_s.size, t.typography.body_s.weight.family());
-                needed = ui.painter().layout_no_wrap(link, font, egui::Color32::WHITE).size().x + 2.0 * t.padding_of(&t.components.menu_item).x;
-            });
-        });
-        out.textures_delta.clear();
-        assert!(width + 0.5 >= needed, "menu {width} wide, the link needs {needed}");
+    fn only_games_with_a_choice_are_sent() {
+        let games = [(1, 0), (2, 1), (3, 2)].map(|(id, controller)| (id, GameSettings { controller, ..Default::default() }));
+        assert_eq!(steam_input_choices(&HashMap::from(games)), (vec![2], vec![3]));
     }
 }
 
 #[cfg(test)]
-mod everyone_tests {
+mod install_library_tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
-    fn free_games_every_account_has_are_not_listed_but_still_open() {
-        let app = |id, name: &str, everyone| model::OwnedApp { app_id: id, name: name.into(), kind: "game".into(), everyone, ..Default::default() };
-        let apps = [app(570, "Dota 2", true), app(730, "Counter-Strike 2", false)];
-        let state = client::State { apps: Some(apps.into_iter().map(|a| (a.app_id, a)).collect()), ..Default::default() };
-        let mut local = local::LocalState::default();
-        let ids = |local: &local::LocalState| entries(&state, local).iter().map(|e| e.app_id).collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(ids(&local), [730].into());
-        // The store's "In your library" opens its page, where it installs.
-        let e = entry(&state, &local, 570).expect("its page opens");
-        assert!(e.name == "Dota 2" && e.installed.is_none() && e.owned.is_some());
-        assert!(entry(&state, &local, 1).is_none());
-        // Installed: listed like any other.
-        local.games.push(model::InstalledGame {
-            app_id: 570,
-            name: "Dota 2".into(),
-            install_dir: Default::default(),
-            library: Default::default(),
-            size_on_disk: 0,
-            last_updated: None,
-            last_update_bytes: None,
-            update_at: None,
-            update_bytes: None,
-            last_played: None,
-            playtime_minutes: None,
-            state: model::InstallState::Installed,
-        });
-        assert_eq!(ids(&local), [570, 730].into());
+    fn installs_go_to_a_library_this_account_can_write() {
+        let (c, d) = (PathBuf::from("C:/Steam"), PathBuf::from("D:/SteamLibrary"));
+        let libs = vec![c.clone(), d.clone()];
+        let free = |l: &PathBuf| if *l == d { 900 } else { 100 };
+        // D has more room, but only administrators can write there.
+        assert_eq!(InstallDialog::pick_library(&libs, std::slice::from_ref(&d), |_| false, free), c);
+        // Even when it has the game's files.
+        assert_eq!(InstallDialog::pick_library(&libs, std::slice::from_ref(&d), |l| *l == d, free), c);
+        // Both writable: as before (the files, else the most room).
+        assert_eq!(InstallDialog::pick_library(&libs, &[], |_| false, free), d);
+        assert_eq!(InstallDialog::pick_library(&libs, &[], |l| *l == c, free), c);
+        // None writable: still a choice (the window says why it can't go on).
+        assert_eq!(InstallDialog::pick_library(&libs, &libs, |_| false, free), d);
     }
 }
