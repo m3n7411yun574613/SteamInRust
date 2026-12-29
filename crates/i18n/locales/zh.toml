@@ -3722,3 +3722,17 @@
 "15 min" = "15 分钟"
 "From official Steam: {opts}" = "来自官方 Steam：{opts}"
 "Import" = "导入"
+
+# --- BLACKSITE product strings ---
+"BLACKSITE Setup" = "BLACKSITE 安装程序"
+"BLACKSITE Uninstall" = "BLACKSITE 卸载程序"
+"Are you sure you want to quit BLACKSITE Uninstall?" = "确定要退出 BLACKSITE 卸载程序吗？"
+"Are you sure you want to quit BLACKSITE Setup?" = "确定要退出 BLACKSITE 安装程序吗？"
+"Updating BLACKSITE..." = "正在更新 BLACKSITE..."
+"Check for BLACKSITE updates…" = "检查 BLACKSITE 更新…"
+"Operations" = "操作"
+"No matching commands" = "没有匹配的命令"
+"A new look for BLACKSITE" = "BLACKSITE 全新外观"
+"BLACKSITE has a fresh design. Want to try it? You can switch back any time in Settings → Appearance." = "BLACKSITE 采用了全新设计。要试试看吗？你可以随时在“设置 → 外观”中切换回来。"
+"Refresh groups" = "刷新群组"
+"Real group chats, text channels and Steam voice rooms" = "真实群聊、文字频道和 Steam 语音房间"

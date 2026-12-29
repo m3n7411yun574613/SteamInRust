@@ -3722,3 +3722,17 @@
 "15 min" = "15 dk"
 "From official Steam: {opts}" = "Resmî Steam'den: {opts}"
 "Import" = "İçe aktar"
+
+# --- BLACKSITE product strings ---
+"BLACKSITE Setup" = "BLACKSITE Kurulumu"
+"BLACKSITE Uninstall" = "BLACKSITE Kaldırma"
+"Are you sure you want to quit BLACKSITE Uninstall?" = "BLACKSITE kaldırma programından çıkmak istediğinizden emin misiniz?"
+"Are you sure you want to quit BLACKSITE Setup?" = "BLACKSITE kurulumundan çıkmak istediğinizden emin misiniz?"
+"Updating BLACKSITE..." = "BLACKSITE güncelleniyor..."
+"Check for BLACKSITE updates…" = "BLACKSITE güncellemelerini denetle…"
+"Operations" = "İşlemler"
+"No matching commands" = "Eşleşen komut yok"
+"A new look for BLACKSITE" = "BLACKSITE için yeni görünüm"
+"BLACKSITE has a fresh design. Want to try it? You can switch back any time in Settings → Appearance." = "BLACKSITE yeni bir tasarıma kavuştu. Denemek ister misiniz? Ayarlar → Görünüm bölümünden istediğiniz zaman geri dönebilirsiniz."
+"Refresh groups" = "Grupları yenile"
+"Real group chats, text channels and Steam voice rooms" = "Gerçek grup sohbetleri, metin kanalları ve Steam ses odaları"

@@ -3722,3 +3722,17 @@
 "15 min" = "15 Min."
 "From official Steam: {opts}" = "Aus dem offiziellen Steam: {opts}"
 "Import" = "Importieren"
+
+# --- BLACKSITE product strings ---
+"BLACKSITE Setup" = "BLACKSITE-Installation"
+"BLACKSITE Uninstall" = "BLACKSITE-Deinstallation"
+"Are you sure you want to quit BLACKSITE Uninstall?" = "Möchtest du die BLACKSITE-Deinstallation wirklich beenden?"
+"Are you sure you want to quit BLACKSITE Setup?" = "Möchtest du die BLACKSITE-Installation wirklich beenden?"
+"Updating BLACKSITE..." = "BLACKSITE wird aktualisiert..."
+"Check for BLACKSITE updates…" = "Nach BLACKSITE-Updates suchen…"
+"Operations" = "Aktionen"
+"No matching commands" = "Keine passenden Befehle"
+"A new look for BLACKSITE" = "Ein neues Design für BLACKSITE"
+"BLACKSITE has a fresh design. Want to try it? You can switch back any time in Settings → Appearance." = "BLACKSITE hat ein neues Design. Möchtest du es ausprobieren? Unter Einstellungen → Darstellung kannst du jederzeit zurückwechseln."
+"Refresh groups" = "Gruppen aktualisieren"
+"Real group chats, text channels and Steam voice rooms" = "Echte Gruppenchats, Textkanäle und Steam-Sprachräume"
