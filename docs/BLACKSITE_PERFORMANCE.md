@@ -80,3 +80,6 @@ The snapshot includes BLACKSITE and the allowlisted Steam runtime processes, exc
 
 
 The CS2 report now prefers Windows `PROCESS_MEMORY_COUNTERS_EX2::PrivateWorkingSetSize` as the physical-RAM target, with ordinary Working Set and Private Commit logged separately. If EX2 is unavailable on the OS, the private-working-set metric is explicitly marked unavailable; it is not inferred from Private Bytes.
+
+
+The game-side D3D11/D3D12 overlay hook startup is disabled in the Steam client DLL. This avoids injecting the renderer/input hook path into CS2; screenshot IPC remains available. The separate desktop overlay UI is not yet removed.
