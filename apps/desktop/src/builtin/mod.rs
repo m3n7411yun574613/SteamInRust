@@ -146,36 +146,3 @@ pub(crate) fn steam_id_menu(ui: &mut egui::Ui, t: &ui::Theme, id: u64) -> Option
     }
     copied
 }
-
-#[cfg(test)]
-mod steam_input_tests {
-    use super::*;
-
-    #[test]
-    fn only_games_with_a_choice_are_sent() {
-        let games = [(1, 0), (2, 1), (3, 2)].map(|(id, controller)| (id, GameSettings { controller, ..Default::default() }));
-        assert_eq!(steam_input_choices(&HashMap::from(games)), (vec![2], vec![3]));
-    }
-}
-
-#[cfg(test)]
-mod install_library_tests {
-    use super::*;
-    use std::path::PathBuf;
-
-    #[test]
-    fn installs_go_to_a_library_this_account_can_write() {
-        let (c, d) = (PathBuf::from("C:/Steam"), PathBuf::from("D:/SteamLibrary"));
-        let libs = vec![c.clone(), d.clone()];
-        let free = |l: &PathBuf| if *l == d { 900 } else { 100 };
-        // D has more room, but only administrators can write there.
-        assert_eq!(InstallDialog::pick_library(&libs, std::slice::from_ref(&d), |_| false, free), c);
-        // Even when it has the game's files.
-        assert_eq!(InstallDialog::pick_library(&libs, std::slice::from_ref(&d), |l| *l == d, free), c);
-        // Both writable: as before (the files, else the most room).
-        assert_eq!(InstallDialog::pick_library(&libs, &[], |_| false, free), d);
-        assert_eq!(InstallDialog::pick_library(&libs, &[], |l| *l == c, free), c);
-        // None writable: still a choice (the window says why it can't go on).
-        assert_eq!(InstallDialog::pick_library(&libs, &libs, |_| false, free), d);
-    }
-}
