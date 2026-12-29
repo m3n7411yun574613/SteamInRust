@@ -164,6 +164,24 @@ mod tests {
     }
 
     #[test]
+    fn noise_suppression_defaults_to_off_for_new_and_legacy_settings() {
+        let fresh = serde_json::to_value(VoiceSettings::default()).unwrap();
+        assert_eq!(
+            fresh.get("noise_suppression"),
+            Some(&serde_json::Value::Bool(false)),
+            "new profiles must not enable CPU-heavy microphone processing implicitly",
+        );
+
+        let legacy: VoiceSettings = serde_json::from_str(r#"{"push_to_talk":true}"#).unwrap();
+        let persisted = serde_json::to_value(legacy).unwrap();
+        assert_eq!(
+            persisted.get("noise_suppression"),
+            Some(&serde_json::Value::Bool(false)),
+            "older profiles must remain compatible and default to disabled",
+        );
+    }
+
+    #[test]
     fn old_saved_settings_still_load() {
         let s: VoiceSettings = serde_json::from_str(r#"{"push_to_talk":true}"#).unwrap();
         assert!(s.push_to_talk);
