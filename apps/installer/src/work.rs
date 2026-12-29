@@ -362,7 +362,7 @@ mod registry {
     pub fn delete_value(key: &str, name: &str) -> Result<(), String> {
         let (key, name) = (relative_key(key)?, wide(name));
         let code = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()) };
-        if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
+        if super::is_missing_registry_code(code) {
             Ok(())
         } else {
             check("delete registry value", code)
