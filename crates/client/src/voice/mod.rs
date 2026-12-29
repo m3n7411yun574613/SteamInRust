@@ -252,6 +252,7 @@ impl Runner {
             muted: m.muted(),
             deaf: m.deaf(),
             push_to_talk: m.push_to_talk(),
+            noise_suppression: m.settings.noise_suppression,
         };
         let tx = self.tx.clone();
         self.engine = Some(Engine::start(
@@ -361,6 +362,7 @@ impl Runner {
                 Action::InputGain(gain) => self.engine(|e| e.set_input_gain(gain)),
                 Action::OutputGain(gain) => self.engine(|e| e.set_output_gain(gain)),
                 Action::PushToTalk(key) => self.engine(|e| e.set_push_to_talk(key)),
+                Action::NoiseSuppression(enabled) => self.engine(|e| e.set_noise_suppression(enabled)),
                 Action::InputDevice(d) => self.engine(|e| e.set_input_device(d)),
                 Action::OutputDevice(d) => self.engine(|e| e.set_output_device(d)),
                 Action::Ring(on) => self.ring = on.then(|| Ringer::start(m.settings.output.clone())),

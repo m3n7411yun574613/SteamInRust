@@ -2,6 +2,7 @@
 
 use crate::audio::{Backend, Stream, System};
 use crate::codec::{Encoder, FRAME};
+use crate::denoise::NoiseSuppressor;
 use crate::link::{Link, LinkEvent};
 use crate::mix::Mixer;
 use crate::ptt;
@@ -37,11 +38,13 @@ pub struct EngineConfig {
     pub deaf: bool,
     /// The push-to-talk key, when it's on.
     pub push_to_talk: Option<String>,
+    /// Enable local outgoing microphone denoising.
+    pub noise_suppression: bool,
 }
 
 impl Default for EngineConfig {
     fn default() -> Self {
-        Self { input: None, output: None, input_gain: 1.0, output_gain: 1.0, muted: false, deaf: false, push_to_talk: None }
+        Self { input: None, output: None, input_gain: 1.0, output_gain: 1.0, muted: false, deaf: false, push_to_talk: None, noise_suppression: false }
     }
 }
 
@@ -66,6 +69,7 @@ enum Control {
     Speakers(Vec<u32>),
     PushToTalk(Option<String>),
     InputGain(f32),
+    NoiseSuppression(bool),
     Input(Option<String>),
     Output(Option<String>),
 }
@@ -123,6 +127,11 @@ impl Engine {
         let _ = self.control.send(Control::InputGain(gain));
     }
 
+    /// Enable or disable local microphone noise suppression on the voice thread.
+    pub fn set_noise_suppression(&self, enabled: bool) {
+        let _ = self.control.send(Control::NoiseSuppression(enabled));
+    }
+
     /// One person's volume, by their stream number.
     pub fn set_person_gain(&self, ssrc: u32, gain: f32) {
         self.shared.mixer.lock().unwrap().set_gain(ssrc, gain);
@@ -155,12 +164,21 @@ impl Drop for Engine {
     }
 }
 
-fn open_mic(backend: &dyn Backend, device: Option<&str>, tx: SyncSender<Vec<f32>>) -> Result<Box<dyn Stream>, String> {
+type MicFrame = [f32; FRAME];
+
+fn pack_mic_frame(frame: &[f32]) -> MicFrame {
+    let mut packed = [0.0; FRAME];
+    let len = frame.len().min(FRAME);
+    packed[..len].copy_from_slice(&frame[..len]);
+    packed
+}
+
+fn open_mic(backend: &dyn Backend, device: Option<&str>, tx: SyncSender<MicFrame>) -> Result<Box<dyn Stream>, String> {
     backend.open_input(
         device,
         Box::new(move |frame| {
             // If the network side is stuck, drop audio rather than pile it up.
-            if let Err(TrySendError::Disconnected(_)) = tx.try_send(frame.to_vec()) {
+            if let Err(TrySendError::Disconnected(_)) = tx.try_send(pack_mic_frame(frame)) {
                 tracing::debug!("voice: microphone has nowhere to go");
             }
         }),
@@ -178,19 +196,23 @@ struct Sender {
     seq: u64,
     time: u32,
     gain: f32,
+    denoiser: Option<NoiseSuppressor>,
     silent_run: u32,
     talking: u32,
 }
 
 impl Sender {
-    fn new(gain: f32, ssrc: u32) -> Result<Self, String> {
+    fn new(gain: f32, ssrc: u32, noise_suppression: bool) -> Result<Self, String> {
         // A start that isn't predictable, as RTP asks for.
         let seq = (ssrc as u64 ^ std::process::id() as u64) & 0x3fff;
-        Ok(Self { encoder: Encoder::new()?, seq, time: ssrc.rotate_left(13), gain, silent_run: 0, talking: 0 })
+        Ok(Self { encoder: Encoder::new()?, seq, time: ssrc.rotate_left(13), gain, denoiser: noise_suppression.then(NoiseSuppressor::new), silent_run: 0, talking: 0 })
     }
 
     /// One frame; `open` is false while muted or push-to-talk isn't held.
-    fn frame(&mut self, pcm: &[f32], open: bool, link: &mut Link) {
+    fn frame(&mut self, pcm: &mut MicFrame, open: bool, link: &mut Link) {
+        if let Some(denoiser) = &mut self.denoiser {
+            denoiser.process(pcm, open);
+        }
         let mut out = [0f32; FRAME];
         if open {
             let mut power = 0.0;
@@ -231,14 +253,14 @@ impl Sender {
 }
 
 fn run(mut link: Link, config: EngineConfig, backend: Box<dyn Backend>, shared: Arc<Shared>, controls: Receiver<Control>, on_event: OnEvent) {
-    let mut sender = match Sender::new(config.input_gain, link.ssrc()) {
+    let mut sender = match Sender::new(config.input_gain, link.ssrc(), config.noise_suppression) {
         Ok(s) => s,
         Err(e) => {
             on_event(EngineEvent::Failed(e));
             return;
         }
     };
-    let (mic_tx, mic_rx) = mpsc::sync_channel::<Vec<f32>>(10);
+    let (mic_tx, mic_rx) = mpsc::sync_channel::<MicFrame>(10);
     let mut mic = match open_mic(backend.as_ref(), config.input.as_deref(), mic_tx.clone()) {
         Ok(s) => Some(s),
         Err(e) => {
@@ -270,6 +292,9 @@ fn run(mut link: Link, config: EngineConfig, backend: Box<dyn Backend>, shared: 
                 }
                 Control::PushToTalk(k) => key = k,
                 Control::InputGain(g) => sender.gain = g.clamp(0.0, 4.0),
+                Control::NoiseSuppression(enabled) => {
+                    sender.denoiser = enabled.then(NoiseSuppressor::new);
+                }
                 Control::Input(device) => {
                     mic = None; // close the old one first
                     while mic_rx.try_recv().is_ok() {}
@@ -290,9 +315,9 @@ fn run(mut link: Link, config: EngineConfig, backend: Box<dyn Backend>, shared: 
 
         let transmit = connected && shared.transmit.load(Ordering::Relaxed);
         let open = transmit && !shared.muted.load(Ordering::Relaxed) && key.as_deref().is_none_or(ptt::is_down);
-        while let Ok(frame) = mic_rx.try_recv() {
+        while let Ok(mut frame) = mic_rx.try_recv() {
             if transmit {
-                sender.frame(&frame, open, &mut link);
+                sender.frame(&mut frame, open, &mut link);
             }
         }
         if !transmit {
@@ -367,6 +392,18 @@ impl Roster {
 mod tests {
     use super::*;
     use crate::audio::{OnFrame, Pull};
+
+    #[test]
+    fn microphone_frames_are_padded_or_truncated_to_one_opus_frame() {
+        let short = vec![0.25; FRAME - 1];
+        let padded = pack_mic_frame(&short);
+        assert!(padded[..FRAME - 1].iter().all(|sample| *sample == 0.25));
+        assert_eq!(padded[FRAME - 1], 0.0);
+
+        let long = vec![0.5; FRAME + 8];
+        let truncated = pack_mic_frame(&long);
+        assert!(truncated.iter().all(|sample| *sample == 0.5));
+    }
     use crate::codec::{pitch, tone};
     use crate::sdp::{Description, wrap};
     use std::net::{Ipv4Addr, SocketAddr, UdpSocket};

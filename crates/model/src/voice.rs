@@ -88,13 +88,15 @@ pub struct VoiceSettings {
     pub push_to_talk: bool,
     /// The key's name (see `voice::ptt::KEYS`).
     pub push_to_talk_key: String,
+    /// Run local RNNoise processing on outgoing microphone audio. Off by default.
+    pub noise_suppression: bool,
     /// Volume per person, when it isn't the normal 1.0.
     pub people: HashMap<SteamId, f32>,
 }
 
 impl Default for VoiceSettings {
     fn default() -> Self {
-        Self { input: None, output: None, input_volume: 1.0, output_volume: 1.0, push_to_talk: false, push_to_talk_key: "Mouse4".into(), people: HashMap::new() }
+        Self { input: None, output: None, input_volume: 1.0, output_volume: 1.0, push_to_talk: false, push_to_talk_key: "Mouse4".into(), noise_suppression: false, people: HashMap::new() }
     }
 }
 

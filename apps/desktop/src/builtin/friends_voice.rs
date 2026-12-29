@@ -333,6 +333,13 @@ pub(crate) fn settings(ui: &mut Ui, t: &Theme, ctx: &mut Ctx) {
         row(ui, t, t!("Microphone volume"), "", |ui| changed |= volume_slider(ui, &mut s.input_volume), |_| {});
         row(ui, t, t!("Voice volume"), t!("How loud other people are, all together"), |ui| changed |= volume_slider(ui, &mut s.output_volume), |_| {});
         changed |= switch_row(ui, t, t!("Push to talk"), t!("Others hear you only while you hold the key, even when another app is in front"), &mut s.push_to_talk);
+        changed |= switch_row(
+            ui,
+            t,
+            t!("Noise suppression"),
+            t!("Reduce background noise from your microphone. Uses additional CPU during voice calls."),
+            &mut s.noise_suppression,
+        );
         if s.push_to_talk {
             let waiting = ui.data(|d| d.get_temp::<bool>(capturing).unwrap_or(false));
             row(

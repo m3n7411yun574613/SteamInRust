@@ -86,6 +86,7 @@ pub enum Action {
     InputGain(f32),
     OutputGain(f32),
     PushToTalk(Option<String>),
+    NoiseSuppression(bool),
     InputDevice(Option<String>),
     OutputDevice(Option<String>),
     Ring(bool),
@@ -271,6 +272,9 @@ impl Machine {
                     }
                     if (s.push_to_talk, &s.push_to_talk_key) != (old.push_to_talk, &old.push_to_talk_key) {
                         out.push(Action::PushToTalk(self.push_to_talk()));
+                    }
+                    if s.noise_suppression != old.noise_suppression {
+                        out.push(Action::NoiseSuppression(s.noise_suppression));
                     }
                 }
                 out.push(Action::SaveSettings);
@@ -900,8 +904,24 @@ mod tests {
         s.output_volume = 0.5;
         s.push_to_talk = true;
         s.push_to_talk_key = "F13".into();
+        s.noise_suppression = true;
         let a = op(&mut m, VoiceOp::SetSettings(s));
-        assert_eq!(a, [Action::InputDevice(Some("mic2".into())), Action::OutputGain(0.5), Action::PushToTalk(Some("F13".into())), Action::SaveSettings]);
+        assert_eq!(a, [
+            Action::InputDevice(Some("mic2".into())),
+            Action::OutputGain(0.5),
+            Action::PushToTalk(Some("F13".into())),
+            Action::NoiseSuppression(true),
+            Action::SaveSettings,
+        ]);
+    }
+
+    #[test]
+    fn noise_suppression_setting_is_saved_but_not_started_while_idle() {
+        let mut m = machine();
+        let mut settings = m.settings.clone();
+        settings.noise_suppression = true;
+        assert_eq!(op(&mut m, VoiceOp::SetSettings(settings)), [Action::SaveSettings]);
+        assert!(m.settings.noise_suppression);
     }
 
     #[test]
