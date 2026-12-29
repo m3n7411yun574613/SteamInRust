@@ -1302,6 +1302,7 @@ fn interface(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags, handler
 }
 
 fn screenshots(ui: &mut Ui, t: &Theme, flags: &SharedFlags) {
+    let mut f = flags.lock().unwrap().clone();
     group(ui, t, t!("Screenshots"), |ui| {
         ui.add(egui::Label::new(w::body_m(
             t,

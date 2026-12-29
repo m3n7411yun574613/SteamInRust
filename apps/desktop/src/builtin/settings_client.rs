@@ -18,7 +18,7 @@ const NAV: f32 = 194.0;
 const COLUMN: f32 = 900.0;
 
 /// The sections in the client's order, then the ones only this app has.
-pub(super) const SECTIONS: [Option<(Section, &str, &str)>; 24] = [
+pub(super) const SECTIONS: [Option<(Section, &str, &str)>; 23] = [
     Some((Section::Account, "Account", icons::ID_CARD)),
     Some((Section::Friends, "Friends & Chat", icons::USERS)),
     Some((Section::Family, "Family", icons::USERS_THREE)),
@@ -32,7 +32,6 @@ pub(super) const SECTIONS: [Option<(Section, &str, &str)>; 24] = [
     Some((Section::Downloads, "Downloads", icons::DOWNLOAD)),
     Some((Section::Folders, "Storage", icons::DRIVE)),
     Some((Section::Cloud, "Cloud", icons::CLOUD_CHECK)),
-    Some((Section::Overlay, "In game", icons::PLAY_CIRCLE)),
     Some((Section::Accessibility, "Accessibility", icons::PERSON)),
     None,
     Some((Section::Controller, "Controller", icons::CONTROLLER)),

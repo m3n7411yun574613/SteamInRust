@@ -50,9 +50,8 @@ const SETTINGS: &[Hit] = {
         (Folders, "Library folders"),
         (Folders, "Installed games"),
         (Cloud, "Steam Cloud"),
-        (Overlay, "In-game overlay"),
-        (Overlay, "Screenshots"),
-        (Overlay, "FPS counter"),
+        (Screenshots, "Screenshots"),
+        (Screenshots, "FPS counter"),
         (Accessibility, "Interface size"),
         (Accessibility, "Scroll speed"),
         (About, "Data folder"),
@@ -194,9 +193,9 @@ mod tests {
     fn individual_settings_match_by_label_or_keyword() {
         let mut search = Search::default();
         for (input, section, label) in [
-            (" FPS ", Section::Overlay, "FPS counter"),
+            (" FPS ", Section::Screenshots, "FPS counter"),
             ("cache", Section::Folders, "Picture cache"),
-            ("Overlay", Section::Overlay, "In-game overlay"),
+            ("screenshots", Section::Screenshots, "Screenshots"),
             ("MOVE games", Section::Folders, "Installed games"),
             ("bandwidth", Section::Downloads, "Limit bandwidth"),
             ("speed limit", Section::Downloads, "Temporary speed limit"),
