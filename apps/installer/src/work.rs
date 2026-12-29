@@ -112,10 +112,11 @@ pub fn install(opts: &Options, p: &Shared, wait: Duration) -> Result<(), String>
     });
     let exe = opts.dir.join(APP_EXE);
     if !opts.update {
-        let _ = remove_shortcuts();
+        remove_shortcuts()?;
         if opts.start_menu {
-            shortcut(&start_menu_link(), &exe)?;
-            log(p, format!("Create shortcut: {}", start_menu_link().display()));
+            let link = start_menu_link()?;
+            shortcut(&link, &exe)?;
+            log(p, format!("Create shortcut: {}", link.display()));
         }
         if opts.desktop {
             let link = desktop_dir()?.join("SteamInRust.lnk");
@@ -143,11 +144,6 @@ pub fn uninstall(dir: &Path, data: bool, p: &Shared) -> Result<(), String> {
     });
     remove_shortcuts()?;
     restore_steam_links(dir)?;
-    delete_registry_key_if_present(UNINSTALL_KEY)?;
-    delete_registry_value_if_present(
-        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-        "SteamInRust",
-    )?;
 
     set(p, |g| {
         g.fraction = 0.4;
@@ -167,6 +163,14 @@ pub fn uninstall(dir: &Path, data: bool, p: &Shared) -> Result<(), String> {
             }
         }
     }
+
+    // Remove the Add/Remove Programs entry last, so a failed file or data
+    // cleanup can be retried from the still-registered uninstaller.
+    delete_registry_key_if_present(UNINSTALL_KEY)?;
+    delete_registry_value_if_present(
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+        "SteamInRust",
+    )?;
 
     // The uninstaller cannot delete its own file while running. The helper
     // waits for this process to exit and records a diagnostic if cleanup fails.
@@ -224,46 +228,157 @@ fn remove_file_if_exists(path: &Path) -> Result<(), String> {
     }
 }
 
-fn registry_error(output: &std::process::Output) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    if stderr.is_empty() {
-        String::from_utf8_lossy(&output.stdout).trim().to_string()
-    } else {
-        stderr
+#[cfg(windows)]
+mod registry {
+    use std::ffi::c_void;
+
+    #[allow(non_snake_case)]
+    #[link(name = "advapi32")]
+    unsafe extern "system" {
+        fn RegGetValueW(
+            key: isize,
+            sub_key: *const u16,
+            value_name: *const u16,
+            flags: u32,
+            value_type: *mut u32,
+            data: *mut c_void,
+            data_size: *mut u32,
+        ) -> i32;
+        fn RegSetKeyValueW(
+            key: isize,
+            sub_key: *const u16,
+            value_name: *const u16,
+            kind: u32,
+            data: *const c_void,
+            data_size: u32,
+        ) -> i32;
+        fn RegDeleteTreeW(key: isize, sub_key: *const u16) -> i32;
+        fn RegDeleteKeyValueW(key: isize, sub_key: *const u16, value_name: *const u16) -> i32;
     }
-}
 
-fn is_registry_missing(message: &str) -> bool {
-    let message = message.to_ascii_lowercase();
-    message.contains("unable to find") || message.contains("cannot find") || message.contains("not found")
-}
+    const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
+    const RRF_RT_REG_SZ: u32 = 0x0000_0002;
+    const REG_SZ: u32 = 1;
+    const ERROR_FILE_NOT_FOUND: i32 = 2;
+    const ERROR_PATH_NOT_FOUND: i32 = 3;
 
-fn registry_query_exists(args: &[&str]) -> Result<bool, String> {
-    let output = reg_output(args)?;
-    if output.status.success() {
-        Ok(true)
-    } else {
-        let detail = registry_error(&output);
-        if is_registry_missing(&detail) {
-            Ok(false)
+    fn wide(value: &str) -> Vec<u16> {
+        value.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn relative_key(key: &str) -> Result<Vec<u16>, String> {
+        let path = key.strip_prefix("HKCU\\")
+            .ok_or_else(|| format!("unsupported registry root in {key}"))?;
+        Ok(wide(path))
+    }
+
+    fn check(operation: &str, code: i32) -> Result<(), String> {
+        if code == 0 {
+            Ok(())
         } else {
-            Err(format!("reg {} failed: {detail}", args.join(" ")))
+            Err(format!("{operation} failed with Windows registry error {code}"))
+        }
+    }
+
+    pub fn read_string(key: &str, name: &str) -> Result<Option<String>, String> {
+        let (key, name) = (relative_key(key)?, wide(name));
+        let mut size = 0u32;
+        let code = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+        if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
+            return Ok(None);
+        }
+        check("read registry value size", code)?;
+        if size == 0 {
+            return Ok(Some(String::new()));
+        }
+
+        let mut buffer = vec![0u16; (size as usize + 1) / 2];
+        let mut actual_size = size;
+        let code = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                buffer.as_mut_ptr().cast(),
+                &mut actual_size,
+            )
+        };
+        check("read registry value", code)?;
+        let end = buffer.iter().position(|unit| *unit == 0).unwrap_or(buffer.len());
+        Ok(Some(String::from_utf16_lossy(&buffer[..end])))
+    }
+
+    pub fn set_string(key: &str, name: &str, value: &str) -> Result<(), String> {
+        let (key, name, value) = (relative_key(key)?, wide(name), wide(value));
+        let size = (value.len() * std::mem::size_of::<u16>()) as u32;
+        let code = unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                REG_SZ,
+                value.as_ptr().cast(),
+                size,
+            )
+        };
+        check("restore registry string", code)
+    }
+
+    pub fn delete_tree(key: &str) -> Result<(), String> {
+        let key = relative_key(key)?;
+        let code = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key.as_ptr()) };
+        if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
+            Ok(())
+        } else {
+            check("delete registry tree", code)
+        }
+    }
+
+    pub fn delete_value(key: &str, name: &str) -> Result<(), String> {
+        let (key, name) = (relative_key(key)?, wide(name));
+        let code = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()) };
+        if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
+            Ok(())
+        } else {
+            check("delete registry value", code)
         }
     }
 }
 
-fn delete_registry_key_if_present(key: &str) -> Result<(), String> {
-    if registry_query_exists(&["query", key])? {
-        reg_checked(&["delete", key, "/f"])?;
+#[cfg(not(windows))]
+mod registry {
+    pub fn read_string(_key: &str, _name: &str) -> Result<Option<String>, String> {
+        Ok(None)
     }
-    Ok(())
+    pub fn set_string(_key: &str, _name: &str, _value: &str) -> Result<(), String> {
+        Ok(())
+    }
+    pub fn delete_tree(_key: &str) -> Result<(), String> {
+        Ok(())
+    }
+    pub fn delete_value(_key: &str, _name: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+fn delete_registry_key_if_present(key: &str) -> Result<(), String> {
+    registry::delete_tree(key)
 }
 
 fn delete_registry_value_if_present(key: &str, value: &str) -> Result<(), String> {
-    if registry_query_exists(&["query", key, "/v", value])? {
-        reg_checked(&["delete", key, "/v", value, "/f"])?;
-    }
-    Ok(())
+    registry::delete_value(key, value)
 }
 
 /// Settings, sign-ins and caches the app keeps outside its folder.
@@ -330,8 +445,31 @@ fn wait_unlocked(exe: &Path, wait: Duration) -> Result<(), String> {
     let start = Instant::now();
     loop {
         if std::fs::rename(exe, &probe).is_ok() {
-            let _ = std::fs::rename(&probe, exe);
-            return Ok(());
+            return match std::fs::rename(&probe, exe) {
+                Ok(()) => Ok(()),
+                Err(rename_error) => {
+                    // A second rename can fail due to antivirus/indexer
+                    // interference. Restore the executable by copying it;
+                    // never report an unlocked file if only .probe remains.
+                    match std::fs::copy(&probe, exe) {
+                        Ok(_) => {
+                            std::fs::remove_file(&probe).map_err(|cleanup_error| {
+                                format!(
+                                    "restored {} but could not remove temporary file {}: {cleanup_error}",
+                                    exe.display(),
+                                    probe.display()
+                                )
+                            })?;
+                            Ok(())
+                        }
+                        Err(copy_error) => Err(format!(
+                            "could not restore {} after lock check (rename: {rename_error}; copy: {copy_error}); original bytes remain at {}",
+                            exe.display(),
+                            probe.display()
+                        )),
+                    }
+                }
+            };
         }
         if start.elapsed() > wait {
             return Err(i18n::tr_dyn("SteamInRust is still running. Close it (also from the tray) and try again."));
@@ -364,19 +502,13 @@ fn register(dir: &Path) -> Result<(), String> {
 
 /// If the app took over `steam://` links, give them back.
 fn restore_steam_links(dir: &Path) -> Result<(), String> {
-    let output = reg_output(&["query", STEAM_LINK_KEY, "/ve"])?;
-    if !output.status.success() {
-        let detail = registry_error(&output);
-        if is_registry_missing(&detail) {
-            return Ok(());
-        }
-        return Err(format!("could not inspect the current steam:// handler: {detail}"));
-    }
-    let current = String::from_utf8_lossy(&output.stdout);
-    let ours = current.to_lowercase().contains(&dir.display().to_string().to_lowercase());
-    if !ours {
+    let Some(current) = registry::read_string(STEAM_LINK_KEY, "")? else {
+        return Ok(());
+    };
+    if !current.to_lowercase().contains(&dir.display().to_string().to_lowercase()) {
         return Ok(());
     }
+
     let backup_path = directories::ProjectDirs::from("dev", "SteamInRust", "SteamInRust")
         .map(|d| d.config_dir().join("steam-protocol-backup.txt"));
     let backup = match backup_path {
@@ -387,31 +519,35 @@ fn restore_steam_links(dir: &Path) -> Result<(), String> {
         },
         None => None,
     };
-    match backup.filter(|b| !b.trim().is_empty()) {
-        Some(old) => {
-            reg_checked(&["add", STEAM_LINK_KEY, "/ve", "/d", old.trim(), "/f"])
-                .map_err(|e| format!("could not restore the previous steam:// handler: {e}"))?;
-        }
-        None => {
-            reg_checked(&["delete", r"HKCU\Software\Classes\steam", "/f"])
-                .map_err(|e| format!("could not remove the BLACKSITE steam:// handler: {e}"))?;
-        }
+    match backup.filter(|value| !value.trim().is_empty()) {
+        Some(old) => registry::set_string(STEAM_LINK_KEY, "", old.trim())
+            .map_err(|error| format!("could not restore the previous steam:// handler: {error}"))?,
+        None => registry::delete_tree(r"HKCU\Software\Classes\steam")
+            .map_err(|error| format!("could not remove the BLACKSITE steam:// handler: {error}"))?,
     }
     Ok(())
 }
 
-fn start_menu_link() -> PathBuf {
-    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default();
-    base.join(r"Microsoft\Windows\Start Menu\Programs\SteamInRust.lnk")
+fn start_menu_link() -> Result<PathBuf, String> {
+    let base = std::env::var_os("APPDATA")
+        .ok_or_else(|| "APPDATA is not available; cannot locate the Start Menu folder".to_string())?;
+    if base.is_empty() {
+        return Err("APPDATA is empty; cannot locate the Start Menu folder".into());
+    }
+    Ok(PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs\SteamInRust.lnk"))
 }
 
 fn desktop_dir() -> Result<PathBuf, String> {
     let out = powershell("[Environment]::GetFolderPath('Desktop')")?;
-    Ok(PathBuf::from(out.trim()))
+    let path = PathBuf::from(out.trim());
+    if path.as_os_str().is_empty() {
+        return Err("Windows did not return a Desktop directory".into());
+    }
+    Ok(path)
 }
 
 fn remove_shortcuts() -> Result<(), String> {
-    remove_file_if_exists(&start_menu_link())?;
+    remove_file_if_exists(&start_menu_link()?)?;
     remove_file_if_exists(&desktop_dir()?.join("SteamInRust.lnk"))?;
     Ok(())
 }
@@ -498,18 +634,6 @@ fn reg(args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn reg_checked(args: &[&str]) -> Result<(), String> {
-    let out = reg_output(args)?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        let detail = if stderr.is_empty() { stdout } else { stderr };
-        Err(format!("reg {} failed: {detail}", args.join(" ")))
-    }
-}
-
 fn powershell(script: &str) -> Result<String, String> {
     // UTF-8 output: paths like a OneDrive "Рабочий стол" desktop came back
     // garbled in the console's code page.
@@ -549,6 +673,21 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
+    fn wait_unlocked_restores_executable_after_probe() {
+        let dir = test_path("wait-unlocked");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let executable = dir.join(APP_EXE);
+        std::fs::write(&executable, b"executable bytes").unwrap();
+
+        wait_unlocked(&executable, Duration::from_secs(1)).unwrap();
+
+        assert_eq!(std::fs::read(&executable).unwrap(), b"executable bytes");
+        assert!(!executable.with_extension("probe").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn remove_install_files_keeps_uninstaller_and_removes_nested_payload() {
         let dir = test_path("remove-install-files");
         let _ = std::fs::remove_dir_all(&dir);
@@ -580,6 +719,45 @@ mod tests {
         assert!(is_registry_missing("ERROR: The system was unable to find the specified registry key or value."));
         assert!(is_registry_missing("The system cannot find the file specified."));
         assert!(!is_registry_missing("ERROR: Access is denied."));
+    }
+
+    #[test]
+    fn embedded_payload_contains_required_files_when_available() {
+        if !has_payload() {
+            return;
+        }
+        let mut archive =
+            ZipArchive::new(Cursor::new(PAYLOAD)).expect("embedded payload must be a ZIP");
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| {
+                archive
+                    .by_index(index)
+                    .expect("payload entry")
+                    .name()
+                    .to_string()
+            })
+            .collect();
+        for required in [
+            "steam-rs.exe",
+            "steamclient64.dll",
+            "steamclient.dll",
+            "steamclient32.dll",
+            "LICENSE",
+            "LICENSE-MIT-HISTORICAL",
+            "README.ru.md",
+            "BLACKSITE_STATUS.md",
+            "ROADMAP.md",
+            "TESTING.md",
+            "ARCHITECTURE.md",
+            "BLACKSITE_CHANGELOG.md",
+            "INSTALL.md",
+            "TROUBLESHOOTING.md",
+        ] {
+            assert!(
+                names.iter().any(|name| name == required),
+                "payload is missing {required}"
+            );
+        }
     }
 
 }
