@@ -1,22 +1,30 @@
 # BLACKSITE — Changelog
 
-Significant project changes only. This is a project-specific log; upstream release history remains in `CHANGELOG.md`.
+Significant project changes only; upstream release history remains in `CHANGELOG.md`.
 
-## 2026-12-29 — Steam Dark test build and COMMS UI prototype
+## 2026-12-29 — COMMS native Steam group integration
 
-- Switched the default BLACKSITE theme to inherit the existing Steam-client layout and component styling, with a dark Steam-like blue/charcoal palette.
+- Replaced static sample rooms with the groups and channels returned by the real Steam client.
+- Connected text rooms to existing group-history loading, older-message paging, read acknowledgements and message sending.
+- Connected voice rooms to the existing Steam voice state machine and Opus audio engine, including real join/leave behavior.
+- Added live participant presence, speaking state, mute/deafen, per-person volume and access to microphone/device/PTT settings.
+- Added a voice-settings shortcut before joining and corrected local participant mute/deafen display.
+- Kept the audio transport inside the existing voice engine; no second audio process or polling loop was introduced.
+- RNNoise/noise suppression and Discord interoperability remain unimplemented. Discord work stays gated by the repository's policy/protocol/license review requirement.
+- Windows CI for the previous candidate was still compiling when superseded. No passing build, test, packaging or Windows visual-validation claim is made for this batch.
+
+## 2026-12-29 — Initial Steam dark layout and COMMS shell
+
 - Enabled the official-client layout for the header, footer, Library, Downloads, Store, Profile and Settings areas.
-- Added COMMS as a main navigation section.
-- Added an initial COMMS screen with voice-space navigation, room view, member panel and disabled voice controls.
-- COMMS is explicitly UI-only: no Discord connection, microphone capture or voice transport is implemented. Protocol, policy and license review remain prerequisites for a real integration.
-- Runtime build and Windows UI validation are pending; no successful build is claimed.
+- Added COMMS as a main navigation section with an initial room-navigation prototype.
+- At this point COMMS was UI-only; the later integration above replaced its static sample content with live Steam group and voice state.
+- Changed the default palette in a later commit to a neutral graphite/charcoal dark theme.
 
 ## 2026-12-28 — Repository audit and continuity baseline
 
 - Audited fork, working branch, Draft PR #1, commit ancestry and Actions state.
-- Confirmed `blacksite/experimental-client` was 37 commits ahead of fork `main` and 0 behind at audit time.
 - Documented current shell, built-in page registry, Operations sampling, image cache and texture cache architecture.
-- Recorded that current-branch performance has not yet been freshly measured; 0.21.0 benchmark values remain historical reference only.
+- Recorded that current-branch performance has not yet been freshly measured; historical benchmark values remain reference only.
 - Added continuity documentation: master plan, handoff, architecture map, decisions and performance ledger.
 - No application runtime code changed in this documentation stage.
 
@@ -26,4 +34,3 @@ Significant project changes only. This is a project-specific log; upstream relea
 - Added direct navigation entries for Workshop, Broadcast, and Plugins.
 - Added focused tests for command-name and alias matching.
 - Command lookup remains local-only; it does not issue network requests.
-- Validation is pending on the final batch commit; an earlier CI run was cancelled when a follow-up correction superseded its commit.

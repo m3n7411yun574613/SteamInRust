@@ -7,7 +7,7 @@
 
 ## Product objective
 
-Build BLACKSITE as a native Rust desktop client that follows the official Steam desktop client's layout and interaction patterns, with a coherent dark blue/charcoal theme, preserved Steam functionality, low idle activity and fast startup.
+Build BLACKSITE as a native Rust desktop client that follows the official Steam desktop client's layout and interaction patterns, with a coherent neutral graphite/charcoal dark theme, preserved Steam functionality, low idle activity and fast startup.
 
 ## Non-negotiable boundaries
 
@@ -24,7 +24,7 @@ Build BLACKSITE as a native Rust desktop client that follows the official Steam 
 - Fork: `m3n7411yun574613/SteamInRust`
 - Upstream: `madonchik123/SteamInRust`
 - Branch: `blacksite/experimental-client`
-- Steam Dark + COMMS implementation commit: `ddef1e3b8a236d08636227352ea98dd95bf3e622`
+- Audited predecessor head for this implementation batch: `dbf0fd71804317b5c35801b9c155230e90bee37a`
 - Draft PR: #1, open, base `main`.
 - Workspace: Rust 2024, minimum Rust 1.85; desktop app uses eframe/egui 0.37.
 - Declared repository license: GPL-3.0; check exact licenses before reusing third-party code.
@@ -33,27 +33,34 @@ Build BLACKSITE as a native Rust desktop client that follows the official Steam 
 
 | Phase | Scope | Status |
 |---|---|---|
-| 01 | Repository, architecture, CI and unfinished-work audit | Remote audit completed; local build pending |
-| 02 | Steam-like dark theme and client layout | First implementation committed; Windows visual comparison pending |
-| 03 | Core shell, navigation, keyboard behavior and state restoration | Existing shell retained; review pending |
-| 04 | Library and game details | Existing implementation retained; visual comparison and regression tests pending |
-| 05 | Downloads | Existing implementation retained; behavior audit pending |
+| 01 | Repository, architecture, CI and unfinished-work audit | Remote audit completed; current candidate CI pending |
+| 02 | Steam-like dark theme and client layout | Neutral graphite palette committed; Windows visual comparison pending |
+| 03 | Core shell, navigation, keyboard behavior and state restoration | Existing shell retained; review and regression tests pending |
+| 04 | Library and game details | Existing implementation retained; behavior audit, visual comparison and regression tests pending |
+| 05 | Downloads | Existing implementation retained; behavior audit and regression tests pending |
 | 06 | Zero Idle and memory management | Existing texture cache / Operations diagnostics; fresh baseline and profiling pending |
 | 07 | Startup | Startup path identified; profiling pending |
 | 08 | Steam compatibility | Existing compatibility implementation; matrix validation pending |
-| 09 | COMMS | UI prototype present; voice transport blocked on policy, protocol and license review |
+| 09 | COMMS | Live Steam group/text/voice integration committed; Windows CI/runtime validation pending. Optional RNNoise and Discord interoperability are not implemented |
 | 10 | Reliability | Audit and failure-path tests pending |
 | 11 | Windows packaging | CI packaging job exists; latest artifacts not yet verified |
 | 12 | Final audit | Not started |
 
+## COMMS implementation boundary
+
+- COMMS uses real Steam group chats, actual text/voice channel metadata, group history and message commands.
+- Voice join/leave, participants, mute/deafen, per-person volume and PTT/device settings reuse the existing Steam client voice state machine and Opus engine.
+- It does not claim interoperability with Discord. The repository's policy/protocol/license review requirement remains in force before any Discord connection work.
+- Noise suppression is a separate pending task. The researched RNNoise option must remain optional/off by default until correctness and CPU cost are tested.
+
 ## Execution order and acceptance
 
-1. Validate the latest branch head in Windows CI.
-2. Compare header, footer, Store, Library, Downloads, Profile and Settings against the official Steam desktop client.
+1. Validate the latest branch head in Windows and macOS CI; run formatting, workspace build and tests.
+2. Compare header, footer, Store, Library, Downloads, Profile, Settings and COMMS against the official Steam desktop client.
 3. Correct layout and interaction mismatches without removing existing functionality.
 4. Establish repeatable Windows release-build baselines for startup, Private Bytes, Working Set and idle CPU.
-5. Audit library and downloads against existing Steam behavior; test large libraries and failure states.
-6. Keep COMMS UI separate from transport research; do not connect Discord before policy, protocol and license review.
+5. Audit authentication, library and downloads against existing Steam behavior; test large libraries and failure states.
+6. Add optional RNNoise to the existing audio path only after TDD and CPU/quality measurements.
 7. Complete Windows installer/portable packaging and reliability tests.
 
 ## Measurement rules

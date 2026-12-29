@@ -365,9 +365,14 @@ impl Comms {
                 ui.group(|ui| {
                     ui.label(w::heading_s(theme, t!("Steam voice room"), theme.text));
                     ui.label(w::body_m(theme, t!("Join this room using your Steam voice connection."), theme.text_dim));
-                    if w::button(ui, theme, Some(icons::MICROPHONE), t!("Join voice"), w::Kind::Primary, w::Size::Md).clicked() {
-                        ctx.send(Command::Voice(VoiceOp::JoinRoom { group: group.id, room: room.id }));
-                    }
+                    ui.horizontal(|ui| {
+                        if w::button(ui, theme, Some(icons::MICROPHONE), t!("Join voice"), w::Kind::Primary, w::Size::Md).clicked() {
+                            ctx.send(Command::Voice(VoiceOp::JoinRoom { group: group.id, room: room.id }));
+                        }
+                        if w::icon_button(ui, theme, icons::GEAR, t!("Voice settings"), false, 0).clicked() {
+                            ctx.navigate("settings", Some("voice".into()));
+                        }
+                    });
                 });
             }
         }
@@ -445,21 +450,33 @@ impl Comms {
         let local = person.steam_id == ctx.state.steam_id;
         let persona = ctx.state.persona(person.steam_id);
         let name = if local { t!("You").to_string() } else { persona.display_name() };
-        let status = if person.deaf {
+        let (muted, deaf) = if local {
+            (call.muted, call.deaf)
+        } else {
+            (person.muted || person.no_mic, person.deaf)
+        };
+        let status = if deaf {
             t!("Sound off").to_string()
-        } else if person.muted || person.no_mic {
+        } else if muted {
             t!("Muted").to_string()
         } else if person.talking {
             t!("Talking").to_string()
         } else {
             t!("Connected").to_string()
         };
+        let status_color = if muted || deaf {
+            theme.danger
+        } else if person.talking {
+            theme.online
+        } else {
+            theme.text_dim
+        };
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(if person.talking { "●" } else { "○" }).color(if person.talking { theme.online } else { theme.text_faint }));
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.label(w::body_m(theme, name, theme.text));
-                ui.label(w::body_s(theme, status, theme.text_dim));
+                ui.label(w::body_s(theme, status, status_color));
             });
             if !local {
                 let mut volume = ctx.state.voice_settings.volume_of(person.steam_id);
@@ -468,8 +485,6 @@ impl Comms {
                         ctx.send(Command::Voice(VoiceOp::SetPersonVolume(person.steam_id, volume)));
                     }
                 });
-            } else if call.muted || call.deaf {
-                ui.label(w::body_s(theme, if call.deaf { t!("Deafened") } else { t!("Muted") }, theme.danger));
             }
         });
     }
