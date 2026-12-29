@@ -69,7 +69,7 @@ Record all of the following with each run:
 ## CS2 headless Steam target (experimental)
 
 The Windows-only CS2 path now records an aggregate snapshot after BLACKSITE-launched Steam reports AppID 730 as running. It requests termination of `steamwebhelper.exe` processes descended from that exact Steam PID, then logs:
-- private commit (primary target metric),
+- private working set (primary physical-RAM target metric),
 - summed working set (resident-memory reference; shared pages can be double-counted),
 - remaining WebHelper processes,
 - any processes whose counters could not be queried.
@@ -77,3 +77,6 @@ The Windows-only CS2 path now records an aggregate snapshot after BLACKSITE-laun
 The snapshot includes BLACKSITE and the allowlisted Steam runtime processes, excludes CS2, and cannot guarantee a complete sum when Windows denies access to a helper/service process. An already-running Steam session is not modified. The operation can be skipped for rollback by setting `BLACKSITE_KEEP_STEAMWEBHELPER=1`.
 
 **150 MiB is not yet achieved or verified.** The check is runtime diagnostics, not a CI assertion. A real release-build measurement with signed-in Steam and CS2 is required before claiming the budget is met.
+
+
+The CS2 report now prefers Windows `PROCESS_MEMORY_COUNTERS_EX2::PrivateWorkingSetSize` as the physical-RAM target, with ordinary Working Set and Private Commit logged separately. If EX2 is unavailable on the OS, the private-working-set metric is explicitly marked unavailable; it is not inferred from Private Bytes.

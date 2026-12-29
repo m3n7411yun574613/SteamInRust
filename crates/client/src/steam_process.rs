@@ -15,10 +15,10 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
     TH32CS_SNAPPROCESS,
 };
-use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
+use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcessId, OpenProcess, TerminateProcess, PROCESS_QUERY_INFORMATION,
-    PROCESS_TERMINATE, PROCESS_VM_READ,
+    GetCurrentProcessId, OpenProcess, TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_TERMINATE,
 };
 
 #[derive(Debug, Clone)]
@@ -40,8 +40,10 @@ pub struct SteamTrimReport {
     pub inaccessible_processes: usize,
     /// Sum of process working sets. Shared pages may be counted more than once.
     pub working_set_bytes: u64,
-    /// Sum of Windows private commit usage, a better per-process budget metric.
-    pub private_bytes: u64,
+    /// Sum of private resident pages. This is the primary physical-RAM budget metric.
+    pub private_working_set_bytes: Option<u64>,
+    /// Sum of private committed memory, regardless of residency.
+    pub private_commit_bytes: u64,
 }
 
 fn processes() -> Option<Vec<ProcessEntry>> {
@@ -105,23 +107,45 @@ fn is_steam_runtime(name: &str) -> bool {
     )
 }
 
-fn process_memory(pid: u32) -> Option<(u64, u64)> {
-    // Query + VM_READ are required by K32GetProcessMemoryInfo. Access-denied
-    // processes are counted separately instead of being silently treated as 0.
+fn process_memory(pid: u32) -> Option<(u64, Option<u64>, u64)> {
+    // GetProcessMemoryInfo accepts PROCESS_QUERY_LIMITED_INFORMATION on
+    // supported Windows versions. Prefer EX2, which exposes private resident
+    // pages; fall back to EX if the OS does not support that extension.
     unsafe {
-        let process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid);
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if process.is_null() {
             return None;
         }
+
+        let mut extended = PROCESS_MEMORY_COUNTERS_EX2::default();
+        extended.cb = size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+        let extended_ok = K32GetProcessMemoryInfo(
+            process,
+            (&mut extended as *mut PROCESS_MEMORY_COUNTERS_EX2).cast(),
+            extended.cb,
+        );
+        if extended_ok != 0 {
+            CloseHandle(process);
+            return Some((
+                extended.WorkingSetSize as u64,
+                Some(extended.PrivateWorkingSetSize as u64),
+                extended.PrivateUsage as u64,
+            ));
+        }
+
         let mut counters = PROCESS_MEMORY_COUNTERS_EX::default();
         counters.cb = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
-        let ok = K32GetProcessMemoryInfo(
+        let fallback_ok = K32GetProcessMemoryInfo(
             process,
             (&mut counters as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
             counters.cb,
         );
         CloseHandle(process);
-        (ok != 0).then_some((counters.WorkingSetSize as u64, counters.PrivateUsage as u64))
+        (fallback_ok != 0).then_some((
+            counters.WorkingSetSize as u64,
+            None,
+            counters.PrivateUsage as u64,
+        ))
     }
 }
 
@@ -184,15 +208,28 @@ pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
         }
     }
 
+    let mut private_working_set = 0u64;
+    let mut private_working_set_complete = true;
     for pid in measured {
         match process_memory(pid) {
-            Some((working_set, private)) => {
+            Some((working_set, private_resident, private_commit)) => {
                 report.measured_processes += 1;
                 report.working_set_bytes += working_set;
-                report.private_bytes += private;
+                report.private_commit_bytes += private_commit;
+                if let Some(bytes) = private_resident {
+                    private_working_set += bytes;
+                } else {
+                    private_working_set_complete = false;
+                }
             }
-            None => report.inaccessible_processes += 1,
+            None => {
+                report.inaccessible_processes += 1;
+                private_working_set_complete = false;
+            }
         }
+    }
+    if private_working_set_complete {
+        report.private_working_set_bytes = Some(private_working_set);
     }
     report
 }

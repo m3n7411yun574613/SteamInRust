@@ -17,12 +17,13 @@ An already-running Steam session is left untouched. The trim is best-effort: Ste
 
 The snapshot includes BLACKSITE and accessible processes in the Steam runtime allowlist (`steam.exe`, `steamwebhelper.exe`, `steamservice.exe`, `steamerrorreporter*.exe`, and `steammonitor.exe`). It excludes CS2 and unrelated applications.
 
-Two sums are logged:
+Three sums are logged:
 
-- **Private commit** (`PROCESS_MEMORY_COUNTERS_EX::PrivateUsage`): the primary 150 MiB budget metric.
-- **Working set** (`WorkingSetSize`): resident pages; shared pages can be counted in more than one process.
+- **Private working set** (`PROCESS_MEMORY_COUNTERS_EX2::PrivateWorkingSetSize`): primary physical-RAM budget metric. This separates private resident pages from shared pages.
+- **Working set** (`WorkingSetSize`): all resident pages; shared pages can be counted in more than one process.
+- **Private commit** (`PrivateUsage`): memory committed to a process whether resident or paged out.
 
-If Windows denies a memory query, the process is reported as inaccessible and the total is marked incomplete. The Steam Client Service may be outside the Steam process tree and inaccessible to an unprivileged process, so the log must be checked before treating the figure as a complete system-wide total.
+EX2 is supported on current Windows 10/11 builds. If the OS rejects EX2, BLACKSITE falls back to EX, keeps the other two metrics, and reports the private working-set metric as unavailable rather than substituting a different number. If Windows denies any process query, the total is incomplete. The Steam Client Service may be outside the Steam process tree and inaccessible to an unprivileged process, so the log must be checked before treating the figure as complete.
 
 ## Rollback
 

@@ -1112,12 +1112,15 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
             let report = crate::steam_process::trim_webhelpers_and_measure(pid);
             const MIB: u64 = 1024 * 1024;
             tracing::info!(
-                "CS2 headless Steam trim: stopped {} webhelpers, {} remain; measured {} processes ({} inaccessible); private {:.1} MiB, working set {:.1} MiB (Steam runtime + BLACKSITE, CS2 excluded)",
+                "CS2 headless Steam trim: stopped {} webhelpers, {} remain; measured {} processes ({} inaccessible); private working set {}, private commit {:.1} MiB, working set {:.1} MiB (Steam runtime + BLACKSITE, CS2 excluded)",
                 report.terminated_webhelpers,
                 report.remaining_webhelpers,
                 report.measured_processes,
                 report.inaccessible_processes,
-                report.private_bytes as f64 / MIB as f64,
+                report.private_working_set_bytes
+                    .map(|bytes| format!("{:.1} MiB", bytes as f64 / MIB as f64))
+                    .unwrap_or_else(|| "unavailable".into()),
+                report.private_commit_bytes as f64 / MIB as f64,
                 report.working_set_bytes as f64 / MIB as f64,
             );
             if report.inaccessible_processes > 0 {
@@ -1126,11 +1129,17 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
                     report.inaccessible_processes,
                 );
             }
-            if report.private_bytes > 150 * MIB {
-                tracing::warn!(
-                    "CS2 background memory budget exceeded: {:.1} MiB private commit; target is 150 MiB",
-                    report.private_bytes as f64 / MIB as f64,
-                );
+            match report.private_working_set_bytes {
+                Some(bytes) if report.inaccessible_processes == 0 && bytes > 150 * MIB => {
+                    tracing::warn!(
+                        "CS2 background RAM budget exceeded: {:.1} MiB private working set; target is 150 MiB",
+                        bytes as f64 / MIB as f64,
+                    );
+                }
+                Some(_) if report.inaccessible_processes == 0 => {
+                    tracing::info!("CS2 background RAM budget is currently within 150 MiB private working set");
+                }
+                _ => tracing::warn!("CS2 background RAM budget could not be fully verified from accessible process counters"),
             }
         } else {
             tracing::warn!("CS2 headless Steam trim skipped: the active Steam PID could not be verified");
