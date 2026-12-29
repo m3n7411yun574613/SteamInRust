@@ -193,17 +193,47 @@ fn replace_file(path: &Path, data: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("new");
     {
         let mut f = std::fs::File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        f.write_all(data).map_err(|e| e.to_string())?;
+        f.write_all(data).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        f.sync_all().map_err(|e| format!("{}: {e}", tmp.display()))?;
     }
-    if path.exists() {
-        let old = path.with_extension("old");
-        let _ = std::fs::remove_file(&old);
-        if std::fs::rename(path, &old).is_err() {
-            std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+
+    if !path.exists() {
+        return std::fs::rename(&tmp, path).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("{}: {e}", path.display())
+        });
+    }
+
+    // Never delete the working copy to make room for an update. Keep it as a
+    // rollback file until the new file is in place; if replacement fails,
+    // restore the previous version instead of leaving the install broken.
+    let old = path.with_extension("old");
+    if old.exists() {
+        std::fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+    }
+    std::fs::rename(path, &old).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("{}: {e}", path.display())
+    })?;
+
+    match std::fs::rename(&tmp, path) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&old);
+            Ok(())
         }
-        let _ = std::fs::remove_file(&old);
+        Err(error) => {
+            let restore = std::fs::rename(&old, path);
+            let _ = std::fs::remove_file(&tmp);
+            match restore {
+                Ok(()) => Err(format!("{}: {error}; previous file restored", path.display())),
+                Err(restore_error) => Err(format!(
+                    "{}: replacement failed ({error}) and rollback failed ({restore_error}); previous file remains at {}",
+                    path.display(),
+                    old.display()
+                )),
+            }
+        }
     }
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Wait until `exe` isn't running (it can be renamed again).
@@ -359,5 +389,33 @@ fn powershell(script: &str) -> Result<String, String> {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
         Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_path(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("blacksite-installer-{name}-{}", std::process::id()))
+    }
+
+    #[test]
+    fn replace_file_creates_and_replaces_without_losing_content() {
+        let dir = test_path("replace");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("app.bin");
+
+        replace_file(&file, b"old version").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"old version");
+
+        replace_file(&file, b"new version").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new version");
+        assert!(!file.with_extension("old").exists());
+        assert!(!file.with_extension("new").exists());
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

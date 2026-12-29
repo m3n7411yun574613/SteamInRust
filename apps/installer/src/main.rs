@@ -45,7 +45,14 @@ fn main() -> eframe::Result {
     // Quiet uninstall (Windows' "Apps & features" automation): no window.
     if mode == Mode::Uninstall && has("--quiet") {
         let p: work::Shared = Default::default();
-        let _ = work::uninstall(&dir, false, &p);
+        if let Err(error) = work::uninstall(&dir, false, &p) {
+            eprintln!("BLACKSITE quiet uninstall failed: {error}");
+            let _ = std::fs::write(
+                std::env::temp_dir().join("BLACKSITE-Uninstall.log"),
+                error,
+            );
+            std::process::exit(1);
+        }
         return Ok(());
     }
 
