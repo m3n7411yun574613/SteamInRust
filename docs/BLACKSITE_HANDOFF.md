@@ -7,12 +7,13 @@
 
 ## Current state
 
-- Previous branch head: `b5ae8f981040360bd7a4ccb606802fcb746e7188`.
+- Previous implementation head: `b5ae8f981040360bd7a4ccb606802fcb746e7188`.
+- Steam Dark + COMMS prototype implementation commit: `ddef1e3b8a236d08636227352ea98dd95bf3e622`.
 - PR #1 remains open and targets the fork's `main`.
-- This change adds the Steam Dark default theme and a COMMS UI-only prototype.
-- The new COMMS page is registered as a main navigation section. Its voice controls are intentionally disabled; there is no Discord connection, microphone capture or voice transport.
-- The theme inherits the existing Steam-like layout and component styles, then applies a dark blue/charcoal palette.
-- The implementation commit and latest branch SHA are recorded in the PR and the conversation handoff after GitHub confirms the write.
+- The default BLACKSITE theme now inherits the official-client layout and component styling, with a dark Steam-like blue/charcoal palette.
+- COMMS is registered as a main navigation section. Its first screen includes voice-space navigation, a room view, member panel and disabled voice controls.
+- COMMS is UI-only: no Discord connection, microphone capture or voice transport is implemented.
+- GitHub Actions CI run #41 (`52490705288`) for the implementation commit was queued when last checked; it is not a pass.
 - No Windows build or runtime UI validation has been run in this session. Do not claim compilation or packaging success until CI completes.
 
 ## Product constraints
@@ -21,13 +22,14 @@
 - Preserve existing Steam features, authentication, game launch, compatibility, internal executable/DLL names and install directory where required.
 - COMMS remains a UI prototype until Discord policy, protocol and license review are complete.
 - No anti-cheat bypass or deceptive compatibility claims.
+- Development budget: 0 ₽; no paid APIs, subscriptions or services.
 - Zero-idle and low-memory goals remain targets until measured on a known machine.
 
 ## Next steps
 
-1. Run Windows CI for the new branch head and fix concrete compiler/test failures.
-2. Inspect the Steam Dark layout in the actual Windows app at common window sizes.
-3. Adjust only visible mismatches against the official Steam client.
+1. Check Windows CI for the latest branch head and fix concrete compiler/test failures.
+2. Inspect Steam Dark layout in the actual Windows app at common window sizes.
+3. Adjust visible mismatches against the official Steam client.
 4. Keep COMMS voice transport disabled until the integration review is complete.
 5. Verify Setup EXE and portable ZIP from a successful package workflow.
 

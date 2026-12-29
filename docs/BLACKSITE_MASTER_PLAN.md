@@ -24,7 +24,7 @@ Build BLACKSITE as a native Rust desktop client that follows the official Steam 
 - Fork: `m3n7411yun574613/SteamInRust`
 - Upstream: `madonchik123/SteamInRust`
 - Branch: `blacksite/experimental-client`
-- Previous audited HEAD: `b5ae8f981040360bd7a4ccb606802fcb746e7188`
+- Steam Dark + COMMS implementation commit: `ddef1e3b8a236d08636227352ea98dd95bf3e622`
 - Draft PR: #1, open, base `main`.
 - Workspace: Rust 2024, minimum Rust 1.85; desktop app uses eframe/egui 0.37.
 - Declared repository license: GPL-3.0; check exact licenses before reusing third-party code.
@@ -49,7 +49,7 @@ Build BLACKSITE as a native Rust desktop client that follows the official Steam 
 ## Execution order and acceptance
 
 1. Validate the latest branch head in Windows CI.
-2. Compare the app's header, footer, Store, Library, Downloads, Profile and Settings against the official Steam desktop client.
+2. Compare header, footer, Store, Library, Downloads, Profile and Settings against the official Steam desktop client.
 3. Correct layout and interaction mismatches without removing existing functionality.
 4. Establish repeatable Windows release-build baselines for startup, Private Bytes, Working Set and idle CPU.
 5. Audit library and downloads against existing Steam behavior; test large libraries and failure states.
