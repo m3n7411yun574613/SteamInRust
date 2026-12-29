@@ -649,6 +649,22 @@ mod tests {
     }
 
     #[test]
+    fn noise_suppression_can_be_toggled_during_a_live_call() {
+        let call = start(EngineConfig::default(), true);
+        assert!(call.wait_for(|e| *e == EngineEvent::Connected));
+        call.engine.set_transmit(true);
+        call.engine.set_noise_suppression(true);
+        std::thread::sleep(Duration::from_millis(500));
+        call.engine.set_noise_suppression(false);
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            !call.wait_for(|e| matches!(e, EngineEvent::Failed(_))),
+            "changing noise suppression must not disconnect the call"
+        );
+        call.finish();
+    }
+
+    #[test]
     fn roster_finds_people_both_ways() {
         let mut r = Roster::default();
         r.set([(10, 111), (20, 222)]);
