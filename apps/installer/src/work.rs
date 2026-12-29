@@ -11,6 +11,12 @@ pub const UNINSTALL_EXE: &str = "uninstall.exe";
 const UNINSTALL_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SteamInRust";
 const STEAM_LINK_KEY: &str = r"HKCU\Software\Classes\steam\shell\open\command";
 
+/// Win32 ERROR_FILE_NOT_FOUND and ERROR_PATH_NOT_FOUND. Keep this numeric
+/// mapping platform-neutral so the idempotency rule can be unit-tested.
+fn is_missing_registry_code(code: i32) -> bool {
+    matches!(code, 2 | 3)
+}
+
 /// The app files, zipped (see build.rs).
 pub static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.zip"));
 
@@ -259,8 +265,6 @@ mod registry {
     const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
     const RRF_RT_REG_SZ: u32 = 0x0000_0002;
     const REG_SZ: u32 = 1;
-    const ERROR_FILE_NOT_FOUND: i32 = 2;
-    const ERROR_PATH_NOT_FOUND: i32 = 3;
 
     fn wide(value: &str) -> Vec<u16> {
         value.encode_utf16().chain(std::iter::once(0)).collect()
@@ -294,7 +298,7 @@ mod registry {
                 &mut size,
             )
         };
-        if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
+        if super::is_missing_registry_code(code) {
             return Ok(None);
         }
         check("read registry value size", code)?;
@@ -715,10 +719,11 @@ mod tests {
     }
 
     #[test]
-    fn registry_missing_detection_does_not_hide_access_errors() {
-        assert!(is_registry_missing("ERROR: The system was unable to find the specified registry key or value."));
-        assert!(is_registry_missing("The system cannot find the file specified."));
-        assert!(!is_registry_missing("ERROR: Access is denied."));
+    fn registry_missing_codes_only_ignore_absent_paths() {
+        assert!(is_missing_registry_code(2));
+        assert!(is_missing_registry_code(3));
+        assert!(!is_missing_registry_code(5)); // ERROR_ACCESS_DENIED
+        assert!(!is_missing_registry_code(87)); // ERROR_INVALID_PARAMETER
     }
 
     #[test]
