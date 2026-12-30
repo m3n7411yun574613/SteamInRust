@@ -2,7 +2,7 @@
 
 ## Автоматические проверки
 
-Последний завершённый прогон перед исправлением: Windows CI #100 — cargo check --workspace прошёл, Clippy завершился ошибкой clippy::never_loop в crates/client/src/pics.rs:234; build/tests/package после него не запускались, macOS job отменён. Исправление находится в коммите b5a5aa6; пока новый CI не завершится, эти проверки остаются неподтверждёнными.
+Последний завершённый прогон с отрицательным результатом: Windows CI #100 — cargo check --workspace прошёл, Clippy остановился на clippy::never_loop в crates/client/src/pics.rs:234; build/tests/package после него не запускались, macOS job отменён. Ошибка исправлена в b5a5aa6. Run #102 был отменён, #103 superseded последующим усилением PID-идентичности; актуальный Windows/macOS CI ещё должен завершиться.
 
 Из корня репозитория выполняются:
 
@@ -46,7 +46,7 @@ GitHub Actions запускает проверки на Windows и macOS. На m
 
 ## Steam и CS2
 
-- Unit-тесты `steam_process` проверяют вложенных WebHelper, исключение чужого Steam PID и отбрасывание PID, повторно использованного посторонним процессом. Runtime trimming дополнительно проверяет image name и активное состояние через удерживаемые process handles и делает свежий снимок дерева непосредственно перед TerminateProcess.
+- Unit-тесты `steam_process` проверяют вложенных WebHelper, исключение чужого Steam PID и отбрасывание PID, повторно использованного посторонним процессом. Runtime trimming получает исходный Steam process handle от `Child`, сверяет его PID с реестром, проверяет image name/состояние и делает свежий снимок дерева перед TerminateProcess; handles WebHelper удерживаются и закрываются через RAII.
 - Эти проверки не заменяют реальный smoke-test с запущенным Steam и CS2; завершённый Windows CI для текущего HEAD обязателен.
 
 - Убедиться, что существующая Steam-сессия не завершается и не меняется.

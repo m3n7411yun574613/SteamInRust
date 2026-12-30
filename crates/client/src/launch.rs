@@ -18,6 +18,8 @@
 use model::{AppId, OwnedApp};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+#[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -1075,9 +1077,13 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
     }
     // Started here just for this game: it closes again afterwards.
     let ours = !steam_running();
-    if ours {
-        start_steam(&exe, steam_id, offline)?;
-    }
+    // Keep the child handle alive for the whole game session. On Windows this
+    // is the identity of the Steam process BLACKSITE actually launched.
+    let mut launched_steam = if ours {
+        Some(start_steam(&exe, steam_id, offline)?)
+    } else {
+        None
+    };
     if !wait_until(Duration::from_secs(20), signed_in) && win::reg_dword(ACTIVE, "ActiveUser").unwrap_or(0) == 0 {
         // Waiting at the account picker or the sign-in window: nobody is
         // signed in, so restarting it signed in to this account loses nothing.
@@ -1085,7 +1091,7 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
             tracing::info!("Steam is waiting for an account; restarting it signed in to this one");
             quiet(Command::new(&exe).arg("-shutdown")).spawn().map_err(|e| format!("Couldn't restart Steam: {e}"))?;
             wait_until(Duration::from_secs(60), || !steam_running());
-            start_steam(&exe, steam_id, offline)?;
+            launched_steam = Some(start_steam(&exe, steam_id, offline)?);
         }
     }
     if !wait_until(Duration::from_secs(60), signed_in) {
@@ -1108,8 +1114,10 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
     if ours && app_id.to_string() == "730" {
         if std::env::var_os("BLACKSITE_KEEP_STEAMWEBHELPER").is_some() {
             tracing::info!("CS2 headless Steam trim disabled by BLACKSITE_KEEP_STEAMWEBHELPER");
-        } else if let Some(pid) = win::reg_dword(ACTIVE, "pid").filter(|pid| win::is_steam_process(*pid)) {
-            let report = crate::steam_process::trim_webhelpers_and_measure(pid);
+        } else if let Some(child) = launched_steam.as_ref().filter(|child| {
+            win::reg_dword(ACTIVE, "pid") == Some(child.id()) && win::is_steam_process(child.id())
+        }) {
+            let report = crate::steam_process::trim_webhelpers_and_measure(child.id(), child.as_raw_handle());
             const MIB: u64 = 1024 * 1024;
             tracing::info!(
                 "CS2 headless Steam trim: stopped {} webhelpers, {} remain; measured {} processes ({} inaccessible); private working set {}, private commit {:.1} MiB, working set {:.1} MiB (Steam runtime + BLACKSITE, CS2 excluded)",
@@ -1142,7 +1150,7 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
                 _ => tracing::warn!("CS2 background RAM budget could not be fully verified from accessible process counters"),
             }
         } else {
-            tracing::warn!("CS2 headless Steam trim skipped: the active Steam PID could not be verified");
+            tracing::warn!("CS2 headless Steam trim skipped: the active Steam PID no longer matches the process handle launched by BLACKSITE");
         }
     }
     if ours && cfg!(windows) {
@@ -1252,16 +1260,16 @@ fn close_steam_when_idle(exe: PathBuf) {
     });
 }
 
-fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<(), String> {
+fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<Child, String> {
     match auto_login(steam_id, offline) {
         Some(account) => tracing::info!("starting the official Steam client in the background, signed in as {account}"),
         None => tracing::info!("starting the official Steam client in the background (it doesn't remember this account)"),
     }
-    quiet(Command::new(exe).arg("-silent")).spawn().map_err(|e| format!("Couldn't start Steam: {e}"))?;
+    let child = quiet(Command::new(exe).arg("-silent")).spawn().map_err(|e| format!("Couldn't start Steam: {e}"))?;
     if !wait_until(Duration::from_secs(90), steam_running) {
         return Err("Steam didn't start. Open Steam yourself, then press Play again.".into());
     }
-    Ok(())
+    Ok(child)
 }
 
 /// Steam's output isn't ours to show.

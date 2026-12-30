@@ -29,7 +29,7 @@ BLACKSITE — нативный desktop-клиент на Rust/egui. Основн
 - Steam может повторно создать WebHelper после однократного завершения; операция best-effort.
 - Не подтверждены реальные smoke-тесты чистой установки, обновления, удаления, VAC и Steamworks.
 - CI проверяет состав Portable ZIP, SHA-256 и ZIP payload, передаваемый Setup. Создание артефактов и проверка встроенного payload не заменяют реальный запуск установщика в Windows.
-- `steam_process.rs` теперь удерживает дескрипторы исходного Steam/WebHelper, проверяет состояние и имя процесса через открытый handle и пересобирает дерево Toolhelp непосредственно перед TerminateProcess; добавлены regression-тесты на PID reuse и чужое дерево. Windows CI и реальный smoke-test этого изменения ещё ожидаются.
+- `steam_process.rs` теперь получает borrowed handle исходного Steam непосредственно из `Child`, проверяет PID/состояние/image name и пересобирает дерево Toolhelp перед TerminateProcess; handles WebHelper открываются отдельно и закрываются через RAII; добавлены regression-тесты на PID reuse и чужое дерево. Windows CI и реальный smoke-test этого изменения ещё ожидаются.
 - Обновление файлов пока не является транзакцией на уровне всего payload: откат реализован для отдельного файла.
 - Полный аудит зависимостей, лицензий, ресурсов и Windows runtime ещё не закончен.
 
@@ -65,4 +65,4 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 - Run #100 на `8735fb5` завершился с ошибкой. `cargo check --workspace` прошёл, затем `cargo clippy --workspace --all-targets` остановился на `clippy::never_loop` в `crates/client/src/pics.rs:234`: внутренний цикл безусловно возвращал значение на первой итерации.
 - `cargo build --workspace`, `cargo test --workspace`, `cargo test -p voice` и Windows preview/package были пропущены; macOS job отменён. Артефактов этого прогона нет.
 - Причина устранена в коммите `b5a5aa64b7e893454d9564f5f0fd832d73cb8f5b`: цикл заменён на поиск первого совпадения AppID через `.find()`; если совпадения в ответе нет, обработка продолжает следующий ответ.
-- Run #102 на `fda2e9a` при последней проверке оставался в `cargo check --workspace`; завершённого результата ещё не было. Следующий коммит с PID-reuse hardening supersedes этот прогон, поэтому текущие Windows/macOS build/test/package проверки остаются неподтверждёнными.
+- Run #102 на `fda2e9a` был отменён после обновления ветки. Run #103 на `15075df` проверял первую версию PID-reuse hardening и был superseded уточнением идентичности корневого Steam через исходный `Child` handle. Проверки Windows/macOS build/test/package для актуального HEAD остаются неподтверждёнными.

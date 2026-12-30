@@ -17,7 +17,7 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcessId, GetExitCodeProcess, OpenProcess, QueryFullProcessImageNameW,
+    GetCurrentProcessId, GetExitCodeProcess, GetProcessId, OpenProcess, QueryFullProcessImageNameW,
     TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
 };
 
@@ -26,26 +26,49 @@ const STILL_ACTIVE: u32 = 259;
 /// An open process handle pins the kernel process object. Keeping it
 /// open prevents a PID that exits during validation from silently referring
 /// to an unrelated process when termination is attempted.
-struct ProcessHandle(HANDLE);
+struct ProcessHandle {
+    handle: HANDLE,
+    close_on_drop: bool,
+}
 
 impl ProcessHandle {
     fn open(pid: u32, access: u32) -> Option<Self> {
         // SAFETY: OpenProcess returns an owned handle that is closed by Drop.
         let handle = unsafe { OpenProcess(access, 0, pid) };
-        (!handle.is_null()).then_some(Self(handle))
+        if handle.is_null() {
+            None
+        } else {
+            Some(Self { handle, close_on_drop: true })
+        }
+    }
+
+    /// Borrow the original process handle returned by std::process::Child.
+    /// The Child must outlive this wrapper; this function is used synchronously.
+    fn borrowed(handle: HANDLE) -> Option<Self> {
+        if handle.is_null() {
+            None
+        } else {
+            Some(Self { handle, close_on_drop: false })
+        }
+    }
+
+    fn process_id(&self) -> Option<u32> {
+        // SAFETY: the handle is valid for the lifetime of self.
+        let pid = unsafe { GetProcessId(self.handle) };
+        (pid != 0).then_some(pid)
     }
 
     fn is_running(&self) -> bool {
         let mut exit_code = 0u32;
         // SAFETY: the handle remains valid for the lifetime of self.
-        unsafe { GetExitCodeProcess(self.0, &mut exit_code) != 0 && exit_code == STILL_ACTIVE }
+        unsafe { GetExitCodeProcess(self.handle, &mut exit_code) != 0 && exit_code == STILL_ACTIVE }
     }
 
     fn image_name(&self) -> Option<String> {
         let mut buffer = vec![0u16; 32_768];
         let mut length = buffer.len() as u32;
         // SAFETY: buffer is writable and length contains its capacity in UTF-16 code units.
-        let ok = unsafe { QueryFullProcessImageNameW(self.0, 0, buffer.as_mut_ptr(), &mut length) };
+        let ok = unsafe { QueryFullProcessImageNameW(self.handle, 0, buffer.as_mut_ptr(), &mut length) };
         if ok == 0 || length == 0 || length as usize > buffer.len() {
             return None;
         }
@@ -55,22 +78,25 @@ impl ProcessHandle {
             .map(str::to_ascii_lowercase)
     }
 
-    fn is_running_image(&self, expected_name: &str) -> bool {
+    fn is_running_image(&self, expected_pid: u32, expected_name: &str) -> bool {
         self.is_running()
+            && self.process_id() == Some(expected_pid)
             && self.image_name().is_some_and(|name| name.eq_ignore_ascii_case(expected_name))
     }
 
     fn terminate(&self) -> bool {
         // SAFETY: caller validated this exact open process handle immediately before termination.
-        unsafe { TerminateProcess(self.0, 0) != 0 }
+        unsafe { TerminateProcess(self.handle, 0) != 0 }
     }
 }
 
 impl Drop for ProcessHandle {
     fn drop(&mut self) {
-        // SAFETY: this wrapper uniquely owns the handle returned by OpenProcess.
-        unsafe {
-            CloseHandle(self.0);
+        if self.close_on_drop {
+            // SAFETY: this wrapper uniquely owns the handle returned by OpenProcess.
+            unsafe {
+                CloseHandle(self.handle);
+            }
         }
     }
 }
@@ -217,13 +243,13 @@ fn process_memory(pid: u32) -> Option<(u64, Option<u64>, u64)> {
 
 /// Terminate only CEF helpers that belong to the Steam process we started,
 /// then take a fresh process/memory snapshot. The game process is excluded.
-pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
+pub fn trim_webhelpers_and_measure(steam_pid: u32, steam_handle: HANDLE) -> SteamTrimReport {
     let mut report = SteamTrimReport::default();
-    let Some(steam_process) = ProcessHandle::open(steam_pid, PROCESS_QUERY_LIMITED_INFORMATION) else {
-        tracing::warn!("Steam memory audit: couldn't open the expected Steam process");
+    let Some(steam_process) = ProcessHandle::borrowed(steam_handle) else {
+        tracing::warn!("Steam memory audit: the original Steam process handle is unavailable");
         return report;
     };
-    if !steam_process.is_running_image("steam.exe") {
+    if !steam_process.is_running_image(steam_pid, "steam.exe") {
         tracing::warn!("Steam memory audit: the selected PID is not a running steam.exe");
         return report;
     }
@@ -256,8 +282,8 @@ pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
         ) else {
             continue;
         };
-        if !process.is_running_image("steamwebhelper.exe")
-            || !steam_process.is_running_image("steam.exe")
+        if !process.is_running_image(pid, "steamwebhelper.exe")
+            || !steam_process.is_running_image(steam_pid, "steam.exe")
         {
             continue;
         }
@@ -272,8 +298,8 @@ pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
         }
         // Recheck the already-open handles after the snapshot. If either
         // process exited while we were checking, do not act on its PID.
-        if process.is_running_image("steamwebhelper.exe")
-            && steam_process.is_running_image("steam.exe")
+        if process.is_running_image(pid, "steamwebhelper.exe")
+            && steam_process.is_running_image(steam_pid, "steam.exe")
             && process.terminate()
         {
             report.terminated_webhelpers += 1;
@@ -283,7 +309,7 @@ pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
     // Give the process table a moment to reflect termination. Steam may
     // respawn a helper; the follow-up count makes that behavior observable.
     thread::sleep(Duration::from_millis(700));
-    if !steam_process.is_running_image("steam.exe") {
+    if !steam_process.is_running_image(steam_pid, "steam.exe") {
         tracing::warn!("Steam memory audit: the launched Steam process exited before measurement");
         return report;
     }
