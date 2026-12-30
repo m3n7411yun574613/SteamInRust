@@ -663,6 +663,7 @@ fn powershell(script: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use zip::ZipArchive;
 
     fn test_path(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("blacksite-installer-{name}-{}", std::process::id()))
