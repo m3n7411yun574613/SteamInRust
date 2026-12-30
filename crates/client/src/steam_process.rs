@@ -17,9 +17,63 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcessId, OpenProcess, TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_TERMINATE,
+    GetCurrentProcessId, GetExitCodeProcess, OpenProcess, QueryFullProcessImageNameW,
+    TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
 };
+
+const STILL_ACTIVE: u32 = 259;
+
+/// An open process handle pins the kernel process object. Keeping it
+/// open prevents a PID that exits during validation from silently referring
+/// to an unrelated process when termination is attempted.
+struct ProcessHandle(HANDLE);
+
+impl ProcessHandle {
+    fn open(pid: u32, access: u32) -> Option<Self> {
+        // SAFETY: OpenProcess returns an owned handle that is closed by Drop.
+        let handle = unsafe { OpenProcess(access, 0, pid) };
+        (!handle.is_null()).then_some(Self(handle))
+    }
+
+    fn is_running(&self) -> bool {
+        let mut exit_code = 0u32;
+        // SAFETY: the handle remains valid for the lifetime of self.
+        unsafe { GetExitCodeProcess(self.0, &mut exit_code) != 0 && exit_code == STILL_ACTIVE }
+    }
+
+    fn image_name(&self) -> Option<String> {
+        let mut buffer = vec![0u16; 32_768];
+        let mut length = buffer.len() as u32;
+        // SAFETY: buffer is writable and length contains its capacity in UTF-16 code units.
+        let ok = unsafe { QueryFullProcessImageNameW(self.0, 0, buffer.as_mut_ptr(), &mut length) };
+        if ok == 0 || length == 0 || length as usize > buffer.len() {
+            return None;
+        }
+        let path = String::from_utf16_lossy(&buffer[..length as usize]);
+        path.rsplit(|character| character == '/' || character == char::from(92))
+            .next()
+            .map(str::to_ascii_lowercase)
+    }
+
+    fn is_running_image(&self, expected_name: &str) -> bool {
+        self.is_running()
+            && self.image_name().is_some_and(|name| name.eq_ignore_ascii_case(expected_name))
+    }
+
+    fn terminate(&self) -> bool {
+        // SAFETY: caller validated this exact open process handle immediately before termination.
+        unsafe { TerminateProcess(self.0, 0) != 0 }
+    }
+}
+
+impl Drop for ProcessHandle {
+    fn drop(&mut self) {
+        // SAFETY: this wrapper uniquely owns the handle returned by OpenProcess.
+        unsafe {
+            CloseHandle(self.0);
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 struct ProcessEntry {
@@ -95,6 +149,18 @@ fn descendants(entries: &[ProcessEntry], steam_pid: u32) -> HashSet<u32> {
     tree
 }
 
+/// Require both executable names and a live snapshot relationship. A PID
+/// still present in an old candidate list is not enough: after PID reuse, the
+/// new process must still be a WebHelper descendant of the expected Steam PID.
+fn is_webhelper_descendant(entries: &[ProcessEntry], steam_pid: u32, helper_pid: u32) -> bool {
+    if steam_pid == helper_pid {
+        return false;
+    }
+    let steam_is_present = entries.iter().any(|entry| entry.pid == steam_pid && entry.name == "steam.exe");
+    let helper_is_present = entries.iter().any(|entry| entry.pid == helper_pid && entry.name == "steamwebhelper.exe");
+    steam_is_present && helper_is_present && descendants(entries, steam_pid).contains(&helper_pid)
+}
+
 fn is_steam_runtime(name: &str) -> bool {
     matches!(
         name,
@@ -152,12 +218,25 @@ fn process_memory(pid: u32) -> Option<(u64, Option<u64>, u64)> {
 /// Terminate only CEF helpers that belong to the Steam process we started,
 /// then take a fresh process/memory snapshot. The game process is excluded.
 pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
+    let mut report = SteamTrimReport::default();
+    let Some(steam_process) = ProcessHandle::open(steam_pid, PROCESS_QUERY_LIMITED_INFORMATION) else {
+        tracing::warn!("Steam memory audit: couldn't open the expected Steam process");
+        return report;
+    };
+    if !steam_process.is_running_image("steam.exe") {
+        tracing::warn!("Steam memory audit: the selected PID is not a running steam.exe");
+        return report;
+    }
+
     let Some(entries) = processes() else {
         tracing::warn!("Steam memory audit: Toolhelp process snapshot failed");
-        return SteamTrimReport::default();
+        return report;
     };
+    if !entries.iter().any(|entry| entry.pid == steam_pid && entry.name == "steam.exe") {
+        tracing::warn!("Steam memory audit: Steam PID is absent from the process snapshot");
+        return report;
+    }
     let tree = descendants(&entries, steam_pid);
-    let mut report = SteamTrimReport::default();
 
     // The webhelper process can own nested CEF processes. Terminating every
     // matching descendant is intentional; Steam's own main process is not.
@@ -168,26 +247,54 @@ pub fn trim_webhelpers_and_measure(steam_pid: u32) -> SteamTrimReport {
         .collect();
     helper_pids.sort_unstable();
     for pid in helper_pids {
-        // SAFETY: each PID came from the current process snapshot and is
-        // opened with PROCESS_TERMINATE only; no memory is read or modified.
-        unsafe {
-            let process: HANDLE = OpenProcess(PROCESS_TERMINATE, 0, pid);
-            if !process.is_null() {
-                if TerminateProcess(process, 0) != 0 {
-                    report.terminated_webhelpers += 1;
-                }
-                CloseHandle(process);
-            }
+        // Open both query and terminate rights, then validate the image through
+        // this handle. The handle pins the process object even if the numeric
+        // PID is later recycled.
+        let Some(process) = ProcessHandle::open(
+            pid,
+            PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
+        ) else {
+            continue;
+        };
+        if !process.is_running_image("steamwebhelper.exe")
+            || !steam_process.is_running_image("steam.exe")
+        {
+            continue;
+        }
+
+        // Rebuild the parent tree immediately before termination. This rejects
+        // a PID that now belongs to an unrelated process or another Steam tree.
+        let Some(current_entries) = processes() else {
+            continue;
+        };
+        if !is_webhelper_descendant(&current_entries, steam_pid, pid) {
+            continue;
+        }
+        // Recheck the already-open handles after the snapshot. If either
+        // process exited while we were checking, do not act on its PID.
+        if process.is_running_image("steamwebhelper.exe")
+            && steam_process.is_running_image("steam.exe")
+            && process.terminate()
+        {
+            report.terminated_webhelpers += 1;
         }
     }
 
     // Give the process table a moment to reflect termination. Steam may
     // respawn a helper; the follow-up count makes that behavior observable.
     thread::sleep(Duration::from_millis(700));
+    if !steam_process.is_running_image("steam.exe") {
+        tracing::warn!("Steam memory audit: the launched Steam process exited before measurement");
+        return report;
+    }
     let Some(after) = processes() else {
         tracing::warn!("Steam memory audit: process snapshot failed after helper trim");
         return report;
     };
+    if !after.iter().any(|entry| entry.pid == steam_pid && entry.name == "steam.exe") {
+        tracing::warn!("Steam memory audit: Steam PID is absent from the post-trim snapshot");
+        return report;
+    }
     let after_tree = descendants(&after, steam_pid);
     report.remaining_webhelpers = after
         .iter()
@@ -258,5 +365,39 @@ mod tests {
         assert!(is_steam_runtime("steamwebhelper.exe"));
         assert!(is_steam_runtime("steam.exe"));
         assert!(!is_steam_runtime("cs2.exe"));
+    }
+
+    #[test]
+    fn webhelper_candidate_must_be_descendant_of_the_expected_steam_process() {
+        let entries = vec![
+            ProcessEntry { pid: 10, parent_pid: 1, name: "steam.exe".into() },
+            ProcessEntry { pid: 11, parent_pid: 10, name: "steamwebhelper.exe".into() },
+            ProcessEntry { pid: 12, parent_pid: 11, name: "steamwebhelper.exe".into() },
+            ProcessEntry { pid: 20, parent_pid: 1, name: "steamwebhelper.exe".into() },
+            ProcessEntry { pid: 30, parent_pid: 1, name: "steam.exe".into() },
+            ProcessEntry { pid: 31, parent_pid: 30, name: "steamwebhelper.exe".into() },
+        ];
+        assert!(is_webhelper_descendant(&entries, 10, 12));
+        assert!(!is_webhelper_descendant(&entries, 10, 20));
+        assert!(!is_webhelper_descendant(&entries, 10, 31));
+        assert!(!is_webhelper_descendant(&entries, 10, 10));
+    }
+
+    #[test]
+    fn rejects_a_candidate_pid_reused_by_an_unrelated_process() {
+        let entries = vec![
+            ProcessEntry { pid: 10, parent_pid: 1, name: "steam.exe".into() },
+            ProcessEntry { pid: 11, parent_pid: 1, name: "notepad.exe".into() },
+        ];
+        assert!(!is_webhelper_descendant(&entries, 10, 11));
+    }
+
+    #[test]
+    fn rejects_webhelper_when_the_expected_steam_pid_is_reused() {
+        let entries = vec![
+            ProcessEntry { pid: 10, parent_pid: 1, name: "explorer.exe".into() },
+            ProcessEntry { pid: 11, parent_pid: 10, name: "steamwebhelper.exe".into() },
+        ];
+        assert!(!is_webhelper_descendant(&entries, 10, 11));
     }
 }

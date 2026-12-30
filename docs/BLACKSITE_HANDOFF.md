@@ -8,14 +8,14 @@
 ## Current state
 
 - All new work remains isolated to `blacksite/experimental-client`; neither `main` nor upstream is modified.
-- The latest code fix is `b5a5aa64b7e893454d9564f5f0fd832d73cb8f5b`; verify the live branch HEAD before the next handoff.
+- The latest source batch includes the PICS Clippy fix and Steam WebHelper PID-reuse hardening; verify the live branch HEAD before the next handoff.
 - The default BLACKSITE palette was changed to a neutral graphite/charcoal dark theme. Windows screenshot comparison against the official Steam client remains outstanding.
 - COMMS is no longer a static sample screen. It loads actual Steam group chats and channels, uses the existing group-history/send/read-acknowledgement commands, and joins/leaves actual Steam voice rooms through the existing client voice state machine.
 - The COMMS voice view reads live call participants and their speaking/mute/deafen state, exposes global mute/deafen and per-person volume, and links to the existing microphone/device/PTT settings. It reuses the established Opus/audio engine; it does not spawn a second audio transport.
 - The local participant's mute/deafen status and pre-join voice-settings access were corrected in this batch.
 - Noise suppression is **not implemented yet**. A lightweight pure-Rust RNNoise option has been researched, but has not been added or benchmarked.
 - Discord interoperability is **not implemented**. Repository instructions require policy, protocol and license review before connecting to Discord; do not bypass that gate or represent Steam group chat as Discord compatibility.
-- CI run #100 on `8735fb5` passed `cargo check --workspace` but failed `cargo clippy --workspace --all-targets` on `clippy::never_loop` in `crates/client/src/pics.rs:234`. `cargo build`, workspace tests and packaging were skipped; macOS was cancelled. The source fix is committed as `b5a5aa6`; no post-fix checks have completed yet.
+- CI run #100 on `8735fb5` passed `cargo check --workspace` but failed `cargo clippy --workspace --all-targets` on `clippy::never_loop` in `crates/client/src/pics.rs:234`. That source issue is fixed. Run #102 on `fda2e9a` was still in `cargo check --workspace` at last polling and is superseded by the PID-reuse hardening batch; no green post-fix CI is confirmed yet.
 - No Windows runtime screenshots, installer/portable artifacts, or fresh CPU/RAM measurements have been verified in this session.
 
 ## Product constraints
@@ -30,7 +30,8 @@
 ## Next steps
 
 1. Check the newest Windows and macOS CI jobs for the current branch head; fix concrete compiler/test/format failures.
-2. Run focused COMMS tests plus `cargo fmt --all -- --check`, `cargo build --workspace` and `cargo test --workspace`.
+2. Verify the new PID-reuse regression tests and exercise WebHelper trimming on a real Windows Steam/CS2 session.
+3. Run focused COMMS tests plus `cargo fmt --all -- --check`, `cargo build --workspace` and `cargo test --workspace`.
 3. Implement an optional noise-suppression stage in the existing microphone pipeline only after reviewing the crate API, writing tests and measuring per-call CPU cost.
 4. Compare the neutral dark shell and COMMS layout with official Steam on Windows at common window sizes.
 5. Audit authentication, Library, downloads, profile, friends and settings for real behavior and regression cases.
