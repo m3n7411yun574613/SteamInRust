@@ -8,14 +8,14 @@
 ## Current state
 
 - All new work remains isolated to `blacksite/experimental-client`; neither `main` nor upstream is modified.
-- The latest source batch includes the PICS Clippy fix and Steam WebHelper PID-reuse hardening. The root Steam process is identified through the original `Child` handle returned by `Command::spawn`; verify the live branch HEAD before the next handoff.
+- The latest source batch includes the PICS Clippy fix and Steam WebHelper PID-reuse hardening. The root Steam process is identified through the original `Child` handle returned by `Command::spawn`. The delayed-shutdown watcher also retains that `Child` and stops if the original process exits or the active PID changes; verify the live branch HEAD before the next handoff.
 - The default BLACKSITE palette was changed to a neutral graphite/charcoal dark theme. Windows screenshot comparison against the official Steam client remains outstanding.
 - COMMS is no longer a static sample screen. It loads actual Steam group chats and channels, uses the existing group-history/send/read-acknowledgement commands, and joins/leaves actual Steam voice rooms through the existing client voice state machine.
 - The COMMS voice view reads live call participants and their speaking/mute/deafen state, exposes global mute/deafen and per-person volume, and links to the existing microphone/device/PTT settings. It reuses the established Opus/audio engine; it does not spawn a second audio transport.
 - The local participant's mute/deafen status and pre-join voice-settings access were corrected in this batch.
 - Noise suppression is **not implemented yet**. A lightweight pure-Rust RNNoise option has been researched, but has not been added or benchmarked.
 - Discord interoperability is **not implemented**. Repository instructions require policy, protocol and license review before connecting to Discord; do not bypass that gate or represent Steam group chat as Discord compatibility.
-- CI run #100 on `8735fb5` passed `cargo check --workspace` but failed `cargo clippy --workspace --all-targets` on `clippy::never_loop` in `crates/client/src/pics.rs:234`. That source issue is fixed. Run #102 was cancelled after the branch advanced. Run #103 validated the first PID-reuse pass but was superseded while the root Steam identity check was strengthened to use the original `Child` handle. No green CI for the latest source batch is confirmed yet.
+- CI run #100 on `8735fb5` passed `cargo check --workspace` but failed `cargo clippy --workspace --all-targets` on `clippy::never_loop` in `crates/client/src/pics.rs:234`. That source issue is fixed. Run #102 was cancelled after the branch advanced. Run #103 was superseded before completion. Run #104 had not completed when the delayed-shutdown watcher was strengthened to retain the original `Child` handle. No green CI for the latest source batch is confirmed yet.
 - No Windows runtime screenshots, installer/portable artifacts, or fresh CPU/RAM measurements have been verified in this session.
 
 ## Product constraints
@@ -35,8 +35,8 @@
 4. Implement an optional noise-suppression stage in the existing microphone pipeline only after reviewing the crate API, writing tests and measuring per-call CPU cost.
 5. Compare the neutral dark shell and COMMS layout with official Steam on Windows at common window sizes.
 6. Audit authentication, Library, downloads, profile, friends and settings for real behavior and regression cases.
-6. Establish startup, idle/active CPU, Private Bytes and Working Set baselines on the target Windows PC.
-7. Verify Setup EXE and portable ZIP from a successful packaging workflow; keep release unpublished without owner approval.
+7. Establish startup, idle/active CPU, Private Bytes and Working Set baselines on the target Windows PC.
+8. Verify Setup EXE and portable ZIP from a successful packaging workflow; keep release unpublished without owner approval.
 
 ## Verification discipline
 

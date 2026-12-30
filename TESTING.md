@@ -46,7 +46,7 @@ GitHub Actions запускает проверки на Windows и macOS. На m
 
 ## Steam и CS2
 
-- Unit-тесты `steam_process` проверяют вложенных WebHelper, исключение чужого Steam PID и отбрасывание PID, повторно использованного посторонним процессом. Runtime trimming получает исходный Steam process handle от `Child`, сверяет его PID с реестром, проверяет image name/состояние и делает свежий снимок дерева перед TerminateProcess; handles WebHelper удерживаются и закрываются через RAII.
+- Unit-тесты `steam_process` проверяют вложенных WebHelper, исключение чужого Steam PID и отбрасывание PID, повторно использованного посторонним процессом. Runtime trimming получает исходный Steam process handle от `Child`, сверяет PID с реестром, проверяет image name/состояние и пересобирает дерево перед TerminateProcess; WebHelper handles закрываются через RAII. Фоновый delayed-shutdown watcher также хранит исходный `Child` и останавливается после его выхода/смены активного PID.
 - Эти проверки не заменяют реальный smoke-test с запущенным Steam и CS2; завершённый Windows CI для текущего HEAD обязателен.
 
 - Убедиться, что существующая Steam-сессия не завершается и не меняется.

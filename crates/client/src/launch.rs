@@ -1154,7 +1154,11 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
         }
     }
     if ours && cfg!(windows) {
-        close_steam_when_idle(exe);
+        if let Some(child) = launched_steam.take() {
+            close_steam_when_idle(exe, child);
+        } else {
+            tracing::warn!("Steam was launched here but its process handle is no longer available; delayed shutdown skipped");
+        }
     }
     while app_running(app_id) {
         std::thread::sleep(Duration::from_secs(2));
@@ -1227,27 +1231,41 @@ impl Idle {
     }
 }
 
-/// In the background: close the Steam running now once no game has run for a
-/// while. `-shutdown` lets it finish its cloud sync first, like its own Exit.
-fn close_steam_when_idle(exe: PathBuf) {
-    let steam = || win::reg_dword(ACTIVE, "pid").filter(|_| steam_running());
-    let Some(pid) = steam() else { return };
+/// Whether the process handle we spawned is still the Steam instance
+/// registered as active. A recycled PID or a player-restarted client is not ours.
+fn launched_steam_is_running(child: &mut Child) -> bool {
+    let pid = child.id();
+    matches!(child.try_wait(), Ok(None))
+        && win::reg_dword(ACTIVE, "pid") == Some(pid)
+        && win::is_steam_process(pid)
+}
+
+/// In the background: close only the Steam process BLACKSITE actually
+/// launched once no game has run for a while. The Child handle remains alive
+/// in this thread, so PID reuse cannot redirect the delayed shutdown.
+fn close_steam_when_idle(exe: PathBuf, mut child: Child) {
+    if !launched_steam_is_running(&mut child) {
+        return;
+    }
     if std::mem::replace(&mut OUR_STEAM.lock().unwrap().watched, true) {
         return;
     }
     std::thread::spawn(move || {
         let mut idle = Idle::default();
-        // Closed or restarted by the player: it's theirs now.
-        while steam() == Some(pid) {
+        // If the original process exits or the player restarts Steam, this
+        // watcher stops instead of acting on the new process.
+        while launched_steam_is_running(&mut child) {
             let playing = win::reg_dword("Software\\Valve\\Steam", "RunningAppID").unwrap_or(0) != 0;
             let mut s = OUR_STEAM.lock().unwrap();
             if idle.over(playing || s.launches > 0, Instant::now()) {
-                if CLOSE_STEAM.load(std::sync::atomic::Ordering::Relaxed) {
+                if CLOSE_STEAM.load(std::sync::atomic::Ordering::Relaxed)
+                    && launched_steam_is_running(&mut child)
+                {
                     s.closing = true;
                     drop(s);
                     tracing::info!("the game closed: closing the official Steam client started for it");
                     let _ = quiet(Command::new(&exe).arg("-shutdown")).spawn();
-                    wait_until(Duration::from_secs(60), || !steam_running());
+                    wait_until(Duration::from_secs(60), || !launched_steam_is_running(&mut child));
                 }
                 break;
             }
