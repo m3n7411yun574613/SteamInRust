@@ -62,5 +62,7 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 
 ### Последний CI-прогон
 
-- Run #98 на `de88a75` прошёл `cargo check --workspace`, но остановился на `cargo clippy --workspace --all-targets`: новый тест архива payload использовал `ZipArchive` без импорта. Это ошибка тестовой конфигурации, не runtime-код.
-- Исправление импорта `zip::ZipArchive` подготовлено в следующем коммите; повторный CI обязателен. Сборка и тесты после clippy в run #98 были пропущены.
+- Run #100 на `8735fb5` завершился с ошибкой. `cargo check --workspace` прошёл, затем `cargo clippy --workspace --all-targets` остановился на `clippy::never_loop` в `crates/client/src/pics.rs:234`: внутренний цикл безусловно возвращал значение на первой итерации.
+- `cargo build --workspace`, `cargo test --workspace`, `cargo test -p voice` и Windows preview/package были пропущены; macOS job отменён. Артефактов этого прогона нет.
+- Причина устранена в коммите `b5a5aa64b7e893454d9564f5f0fd832d73cb8f5b`: цикл заменён на поиск первого совпадения AppID через `.find()`; если совпадения в ответе нет, обработка продолжает следующий ответ.
+- Полный Windows/macOS CI на новом HEAD обязателен. Ни сборка, ни тесты, ни упаковка после исправления пока не подтверждены.

@@ -7,6 +7,13 @@
 
 This is an execution backlog, not a claim that the listed work is complete. Re-audit source and runtime before changing statuses.
 
+## Актуальный CI-блокер (30 декабря 2026)
+
+- Run #100 (8735fb5): cargo check --workspace прошёл; cargo clippy --workspace --all-targets обнаружил clippy::never_loop в crates/client/src/pics.rs:234.
+- Исправление зафиксировано в b5a5aa64b7e893454d9564f5f0fd832d73cb8f5b: поиск первого app по AppID выполняется через .find(), пустой ответ пропускается.
+- Windows build/tests/package и macOS проверки после ошибки не запускались либо были отменены. Следующий exit gate — полный CI на новом HEAD.
+
+
 ## Phase 0 — Environment and baseline
 
 - [ ] Clone the feature branch into a dedicated local folder.
