@@ -65,3 +65,8 @@ GitHub Actions запускает проверки на Windows и macOS. На m
 ### Регрессия миграции старых настроек
 
 Тест `settings_from_before_theme_packages_still_load` проверяет, что старые темы Aurora/SteamInRust сопоставляются с `ui::themes::LEGACY_ID`, а не с новой темой BLACKSITE. Новая установка без legacy theme по-прежнему получает `DEFAULT_ID`. Run #105 выявил три устаревших ожидания в тесте; они исправлены без изменения production-логики.
+
+
+### Порядок завершения вложенных WebHelper
+
+Тест `nested_webhelpers_are_ordered_before_their_parents` проверяет, что WebHelper с большей глубиной дерева завершается раньше своего родителя, даже когда его PID численно меньше. Для sibling-процессов одной глубины используется PID по возрастанию. Run #107 подтвердил регрессию в старой PID-сортировке: 291 passed, 1 failed, 5 ignored; исправление глубинного обхода находится в следующем code commit.

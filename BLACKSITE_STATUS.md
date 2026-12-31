@@ -73,3 +73,10 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 - Windows: `cargo check` и Clippy прошли; `cargo test --workspace` завершился с 173 passed, 1 failed, 2 ignored.
 - Единственный сбой — `app::prefs_tests::settings_from_before_theme_packages_still_load`: тест ожидал BLACKSITE для старой темы Aurora, хотя миграция намеренно сохраняет соответствующую старую тему SteamInRust (`LEGACY_ID`). Исправлены три ошибочных ожидания в тесте; логика миграции не менялась.
 - macOS job был отменён, сборка/пакетирование после упавшего test step не запускались. Исправление ожидает нового CI.
+
+
+### CI #107 — 31 декабря 2026
+
+- Windows: `cargo check --workspace`, `cargo clippy --workspace --all-targets` и `cargo build --workspace` прошли. `cargo test --workspace`: 291 passed, 1 failed, 5 ignored. Единственный сбой — новый regression-тест `steam_process::tests::nested_webhelpers_are_ordered_before_their_parents`: старая сортировка по PID вернула родителя раньше более глубокого WebHelper.
+- macOS: check, Clippy и build прошли; workspace tests остановились на трёх устаревших ожиданиях UI-темы в `crates/ui/src/themes.rs`: имя BLACKSITE и наследуемая раскладка `client`. Эти тесты будут синхронизированы с текущими встроенными TOML темами.
+- Исправление обхода WebHelper теперь сортирует процессы по глубине дерева по убыванию, с PID по возрастанию только при равной глубине. Тест должен подтвердить порядок `[250, 150, 300, 400]`. Новые CI-проверки обязательны; runtime trimming на реальном Steam пока не тестировался.

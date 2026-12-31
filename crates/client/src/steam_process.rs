@@ -5,7 +5,7 @@
 //! Steam session that was already running before BLACKSITE launched the game,
 //! and it never enumerates or terminates the game process.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::mem::size_of;
 use std::thread;
 use std::time::Duration;
@@ -157,37 +157,51 @@ fn processes() -> Option<Vec<ProcessEntry>> {
     }
 }
 
+/// Depth of each process reachable from the Steam root. Building a
+/// parent-to-children index avoids repeatedly scanning the full process list.
+fn descendant_depths(entries: &[ProcessEntry], steam_pid: u32) -> HashMap<u32, usize> {
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    for entry in entries {
+        children.entry(entry.parent_pid).or_default().push(entry.pid);
+    }
+
+    let mut depths = HashMap::from([(steam_pid, 0usize)]);
+    let mut pending = vec![steam_pid];
+    while let Some(parent_pid) = pending.pop() {
+        let parent_depth = depths[&parent_pid];
+        if let Some(child_pids) = children.get(&parent_pid) {
+            for child_pid in child_pids {
+                if depths.contains_key(child_pid) {
+                    continue;
+                }
+                depths.insert(*child_pid, parent_depth + 1);
+                pending.push(*child_pid);
+            }
+        }
+    }
+    depths
+}
+
 /// Find every descendant PID of the Steam process, including nested CEF
 /// renderer/GPU processes whose direct parent is another webhelper.
 fn descendants(entries: &[ProcessEntry], steam_pid: u32) -> HashSet<u32> {
-    let mut tree = HashSet::from([steam_pid]);
-    loop {
-        let previous = tree.len();
-        for entry in entries {
-            if tree.contains(&entry.parent_pid) {
-                tree.insert(entry.pid);
-            }
-        }
-        if tree.len() == previous {
-            break;
-        }
-    }
-    tree
+    descendant_depths(entries, steam_pid).into_keys().collect()
 }
 
-/// List WebHelper descendants in the order they should be terminated:
-/// nested CEF processes must exit before their WebHelper parents.
+/// List WebHelper descendants deepest-first: nested CEF processes must exit
+/// before their WebHelper parents, otherwise a fresh tree check can no longer
+/// establish the remaining child's ancestry after its parent exits.
 fn webhelper_pids_deepest_first(entries: &[ProcessEntry], steam_pid: u32) -> Vec<u32> {
-    let tree = descendants(entries, steam_pid);
-    let mut helper_pids: Vec<u32> = entries
+    let depths = descendant_depths(entries, steam_pid);
+    let mut helper_pids: Vec<(usize, u32)> = entries
         .iter()
-        .filter(|entry| tree.contains(&entry.pid) && entry.pid != steam_pid && entry.name == "steamwebhelper.exe")
-        .map(|entry| entry.pid)
+        .filter(|entry| entry.name == "steamwebhelper.exe" && entry.pid != steam_pid)
+        .filter_map(|entry| depths.get(&entry.pid).map(|depth| (*depth, entry.pid)))
         .collect();
-    // Preserve the current PID ordering first; the regression test below will
-    // prove the required deepest-first behavior before the implementation is changed.
-    helper_pids.sort_unstable();
-    helper_pids
+    helper_pids.sort_unstable_by(|(depth_a, pid_a), (depth_b, pid_b)| {
+        depth_b.cmp(depth_a).then_with(|| pid_a.cmp(pid_b))
+    });
+    helper_pids.into_iter().map(|(_, pid)| pid).collect()
 }
 
 /// Require both executable names and a live snapshot relationship. A PID

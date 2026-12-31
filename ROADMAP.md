@@ -16,7 +16,7 @@
 
 - [x] Запуск официального Steam в тихом режиме и запуск AppID через -applaunch реализованы.
 - [x] Экспериментальный WebHelper trimming ограничен деревом собственного Steam PID.
-- [x] Добавлена защита от PID reuse: используется исходный `Child` handle для WebHelper trimming и отложенного shutdown; проверяются PID/image name/состояние и свежее дерево перед TerminateProcess; Windows CI и runtime-проверка ожидаются.
+- [x] Добавлена защита от PID reuse: используется исходный `Child` handle для WebHelper trimming и отложенного shutdown; перед TerminateProcess проверяются PID/image name/состояние и свежее дерево. Вложенные WebHelper теперь обходятся от самого глубокого к родителю; CI/runtime validation ожидаются.
 - [ ] Реально проверить CS2, Steam authentication, Steamworks и VAC на Windows.
 - [x] Ошибки удаления payload, ярлыков и записей реестра передаются пользователю; операции реестра выполняются через Win32 API.
 - [x] Ошибки временного переименования EXE и восстановления после проверки блокировки больше не скрываются.
