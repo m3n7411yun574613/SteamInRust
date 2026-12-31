@@ -1053,11 +1053,6 @@ fn wait_until(limit: Duration, mut f: impl FnMut() -> bool) -> bool {
     f()
 }
 
-/// Run a game through the official client (started with `-silent` if it
-/// isn't running) and block until the game closes. `started` is called once
-/// Steam reports the game running. `steam_id` is the SteamInRust account:
-/// Steam signs in to it by itself when it remembers it. With `offline`,
-/// Steam starts in its own offline mode (if it isn't running already).
 /// Whether the active official Steam session belongs to this launch.
 ///
 /// A session that was already running belongs to the player. If BLACKSITE
@@ -1071,7 +1066,11 @@ enum SteamSessionOwnership {
 
 impl SteamSessionOwnership {
     fn at_entry(steam_was_running: bool) -> Self {
-        if steam_was_running { Self::Existing } else { Self::Blacksite }
+        if steam_was_running {
+            Self::Existing
+        } else {
+            Self::Blacksite
+        }
     }
 
     fn restarted_by_blacksite(&mut self) {
@@ -1083,6 +1082,11 @@ impl SteamSessionOwnership {
     }
 }
 
+/// Run a game through the official client (started with `-silent` if it
+/// isn't running) and block until the game closes. `started` is called once
+/// Steam reports the game running. `steam_id` is the SteamInRust account:
+/// Steam signs in to it by itself when it remembers it. With `offline`,
+/// Steam starts in its own offline mode (if it isn't running already).
 /// Errors are for the player to read.
 pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offline: bool, started: impl FnOnce()) -> Result<(), String> {
     let connect = safe_connect_args(&args.connect)?;
