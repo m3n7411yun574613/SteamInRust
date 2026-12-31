@@ -8,6 +8,7 @@
 - [x] Исправлена ошибка clippy::never_loop в PICS app-info lookup (коммит b5a5aa6).
 - [ ] Успешный Windows CI на актуальном HEAD.
 - [ ] Успешный macOS CI на актуальном HEAD.
+- [x] Синхронизированы тесты встроенных тем с BLACKSITE True Dark, Steam-like и legacy SteamInRust (production assets не менялись).
 - [ ] Исправлять фактические ошибки fmt/check/clippy/build/test без отключения проверок.
 - [ ] Добавить тесты на ошибки установщика и обновления.
 - [ ] Проверить обработку частичной установки и восстановление после ошибки.

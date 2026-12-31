@@ -70,3 +70,8 @@ GitHub Actions запускает проверки на Windows и macOS. На m
 ### Порядок завершения вложенных WebHelper
 
 Тест `nested_webhelpers_are_ordered_before_their_parents` проверяет, что WebHelper с большей глубиной дерева завершается раньше своего родителя, даже когда его PID численно меньше. Для sibling-процессов одной глубины используется PID по возрастанию. Run #107 подтвердил регрессию в старой PID-сортировке: 291 passed, 1 failed, 5 ignored; исправление глубинного обхода находится в следующем code commit.
+
+
+### Встроенные темы и старые настройки
+
+Текущие built-ins: `blacksite` (BLACKSITE — True Dark, client areas), `client` (Steam-like, client areas) и `steaminrust` (оригинальная классическая раскладка). Тесты сверяют areas с тем, что реально задано через TOML inheritance. Старые сохранённые `classic` id, которых больше нет среди built-ins, разрешаются в `DEFAULT_ID`; пользовательский radius при этом сохраняется. Эти изменения синхронизируют тесты с текущими файлами темы и не меняют production assets.

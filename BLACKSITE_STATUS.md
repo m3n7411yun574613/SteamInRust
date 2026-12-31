@@ -80,3 +80,10 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 - Windows: `cargo check --workspace`, `cargo clippy --workspace --all-targets` и `cargo build --workspace` прошли. `cargo test --workspace`: 291 passed, 1 failed, 5 ignored. Единственный сбой — новый regression-тест `steam_process::tests::nested_webhelpers_are_ordered_before_their_parents`: старая сортировка по PID вернула родителя раньше более глубокого WebHelper.
 - macOS: check, Clippy и build прошли; workspace tests остановились на трёх устаревших ожиданиях UI-темы в `crates/ui/src/themes.rs`: имя BLACKSITE и наследуемая раскладка `client`. Эти тесты будут синхронизированы с текущими встроенными TOML темами.
 - Исправление обхода WebHelper теперь сортирует процессы по глубине дерева по убыванию, с PID по возрастанию только при равной глубине. Тест должен подтвердить порядок `[250, 150, 300, 400]`. Новые CI-проверки обязательны; runtime trimming на реальном Steam пока не тестировался.
+
+
+### CI #107 и последующие исправления
+
+- Run #107, Windows: check/Clippy/build прошли; workspace tests — 291 passed, 1 failed, 5 ignored. Единственный сбой был новым тестом порядка WebHelper; исправлен в `1f66eca` сортировкой по глубине дерева от большего к меньшему.
+- Run #107, macOS: check/Clippy/build прошли; workspace tests обнаружили три устаревших теста в `crates/ui/src/themes.rs`. Фактический встроенный BLACKSITE называется `BLACKSITE — True Dark`, наследует `client` areas; несуществующий старый theme id `classic` корректно разрешается в текущую тему DEFAULT_ID. Обновлены ожидания тестов, не production-тема.
+- Run #108 проверяет исправление WebHelper. После обновления UI-тестов требуется полный Windows/macOS CI на новом HEAD. Установщик, runtime Steam/CS2, VAC и 150 MiB остаются непроверенными.

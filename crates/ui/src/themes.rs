@@ -85,7 +85,7 @@ fn builtin_assets(id: &str) -> Assets {
     Assets(Some(Arc::new(map)))
 }
 
-/// The default theme ("BLACKSITE / Division 09").
+/// The default theme ("BLACKSITE — True Dark").
 pub fn default_theme() -> Theme {
     static DEFAULT: OnceLock<Theme> = OnceLock::new();
     DEFAULT.get_or_init(|| builtin(DEFAULT_ID).expect("the default theme is built in and valid")).clone()
@@ -448,7 +448,7 @@ mod tests {
     fn blacksite_is_the_default_and_original_theme_stays_available() {
         let blacksite = builtin(DEFAULT_ID).unwrap();
         let original = builtin(LEGACY_ID).unwrap();
-        assert_eq!(blacksite.name, "BLACKSITE / Division 09");
+        assert_eq!(blacksite.name, "BLACKSITE — True Dark");
         assert_eq!(original.id, LEGACY_ID);
         assert_ne!(blacksite.bg, original.bg);
         assert_eq!(blacksite.layout.game_card, crate::theme::CardStyle::Header);
@@ -554,9 +554,13 @@ mod area_tests {
     use crate::theme::{Area, Arrangement};
 
     #[test]
-    fn only_the_client_theme_is_laid_out_like_the_client() {
+    fn steam_like_themes_use_client_areas_and_legacy_keeps_app_areas() {
         for t in builtins() {
-            let want = if t.id == CLIENT_ID { Arrangement::Client } else { Arrangement::App };
+            let want = match t.id.as_str() {
+                DEFAULT_ID | CLIENT_ID => Arrangement::Client,
+                LEGACY_ID => Arrangement::App,
+                other => panic!("unexpected built-in theme id: {other}"),
+            };
             assert_eq!(t.layout.areas, Areas::all(want), "{}", t.id);
         }
     }
@@ -584,7 +588,10 @@ mod area_tests {
     fn settings_saved_before_areas_still_load() {
         let old: ThemeChoice = toml::from_str("id = \"classic\"\nradius = 6\n").unwrap();
         assert_eq!(old.areas, None);
-        assert_eq!(resolve(&old).layout.areas, Areas::default());
+        let resolved = resolve(&old);
+        assert_eq!(resolved.id, DEFAULT_ID);
+        assert_eq!(resolved.layout.areas, Areas::all(Arrangement::Client));
+        assert_eq!(resolved.radius, 6);
     }
 
     #[test]
