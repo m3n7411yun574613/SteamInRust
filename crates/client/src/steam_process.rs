@@ -175,6 +175,21 @@ fn descendants(entries: &[ProcessEntry], steam_pid: u32) -> HashSet<u32> {
     tree
 }
 
+/// List WebHelper descendants in the order they should be terminated:
+/// nested CEF processes must exit before their WebHelper parents.
+fn webhelper_pids_deepest_first(entries: &[ProcessEntry], steam_pid: u32) -> Vec<u32> {
+    let tree = descendants(entries, steam_pid);
+    let mut helper_pids: Vec<u32> = entries
+        .iter()
+        .filter(|entry| tree.contains(&entry.pid) && entry.pid != steam_pid && entry.name == "steamwebhelper.exe")
+        .map(|entry| entry.pid)
+        .collect();
+    // Preserve the current PID ordering first; the regression test below will
+    // prove the required deepest-first behavior before the implementation is changed.
+    helper_pids.sort_unstable();
+    helper_pids
+}
+
 /// Require both executable names and a live snapshot relationship. A PID
 /// still present in an old candidate list is not enough: after PID reuse, the
 /// new process must still be a WebHelper descendant of the expected Steam PID.
@@ -262,16 +277,9 @@ pub fn trim_webhelpers_and_measure(steam_pid: u32, steam_handle: HANDLE) -> Stea
         tracing::warn!("Steam memory audit: Steam PID is absent from the process snapshot");
         return report;
     }
-    let tree = descendants(&entries, steam_pid);
-
     // The webhelper process can own nested CEF processes. Terminating every
     // matching descendant is intentional; Steam's own main process is not.
-    let mut helper_pids: Vec<u32> = entries
-        .iter()
-        .filter(|p| tree.contains(&p.pid) && p.pid != steam_pid && p.name == "steamwebhelper.exe")
-        .map(|p| p.pid)
-        .collect();
-    helper_pids.sort_unstable();
+    let helper_pids = webhelper_pids_deepest_first(&entries, steam_pid);
     for pid in helper_pids {
         // Open both query and terminate rights, then validate the image through
         // this handle. The handle pins the process object even if the numeric
@@ -391,6 +399,21 @@ mod tests {
         assert!(is_steam_runtime("steamwebhelper.exe"));
         assert!(is_steam_runtime("steam.exe"));
         assert!(!is_steam_runtime("cs2.exe"));
+    }
+
+    #[test]
+    fn nested_webhelpers_are_ordered_before_their_parents() {
+        let entries = vec![
+            ProcessEntry { pid: 100, parent_pid: 1, name: "steam.exe".into() },
+            ProcessEntry { pid: 300, parent_pid: 100, name: "steamwebhelper.exe".into() },
+            ProcessEntry { pid: 150, parent_pid: 300, name: "steamwebhelper.exe".into() },
+            ProcessEntry { pid: 250, parent_pid: 150, name: "steamwebhelper.exe".into() },
+            ProcessEntry { pid: 400, parent_pid: 100, name: "steamwebhelper.exe".into() },
+        ];
+        assert_eq!(
+            webhelper_pids_deepest_first(&entries, 100),
+            vec![250, 150, 300, 400]
+        );
     }
 
     #[test]
