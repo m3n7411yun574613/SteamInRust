@@ -75,3 +75,8 @@ GitHub Actions запускает проверки на Windows и macOS. На m
 ### Встроенные темы и старые настройки
 
 Текущие built-ins: `blacksite` (BLACKSITE — True Dark, client areas), `client` (Steam-like, client areas) и `steaminrust` (оригинальная классическая раскладка). Тесты сверяют areas с тем, что реально задано через TOML inheritance. Старые сохранённые `classic` id, которых больше нет среди built-ins, разрешаются в `DEFAULT_ID`; пользовательский radius при этом сохраняется. Эти изменения синхронизируют тесты с текущими файлами темы и не меняют production assets.
+
+
+### Владение Steam-сессией
+
+Unit-тесты SteamSessionOwnership проверяют три перехода: новый Steam запускается BLACKSITE и принадлежит ему; существующая авторизованная/неавторизованная сессия изначально внешняя; после успешного перезапуска unsigned session новый экземпляр принадлежит BLACKSITE. В run_through_steam ownership дополнительно сверяется с наличием удерживаемого Child. Если старый Steam не завершился за 60 секунд, новый процесс не запускается.

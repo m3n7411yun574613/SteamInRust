@@ -51,3 +51,6 @@
 
 
 - Обновлены устаревшие UI theme tests: BLACKSITE называется `BLACKSITE — True Dark`, обе темы BLACKSITE и Steam-like используют клиентскую раскладку, legacy SteamInRust сохраняет классическую; старый theme id `classic` теперь проверяется как fallback на DEFAULT_ID. Production theme-файлы не изменялись.
+
+
+- Исправлен lifecycle bug для unsigned Steam: если BLACKSITE перезапускал уже открытый клиент ради входа в remembered account, новый процесс теперь считается принадлежащим BLACKSITE и после игры попадает под штатное закрытие/cleanup. Ожидание остановки старого Steam стало fail-closed; добавлены три unit-теста состояния владения.

@@ -1058,6 +1058,31 @@ fn wait_until(limit: Duration, mut f: impl FnMut() -> bool) -> bool {
 /// Steam reports the game running. `steam_id` is the SteamInRust account:
 /// Steam signs in to it by itself when it remembers it. With `offline`,
 /// Steam starts in its own offline mode (if it isn't running already).
+/// Whether the active official Steam session belongs to this launch.
+///
+/// A session that was already running belongs to the player. If BLACKSITE
+/// must restart an unsigned existing session to select a remembered account,
+/// ownership transfers to BLACKSITE because it created the replacement process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SteamSessionOwnership {
+    Existing,
+    Blacksite,
+}
+
+impl SteamSessionOwnership {
+    fn at_entry(steam_was_running: bool) -> Self {
+        if steam_was_running { Self::Existing } else { Self::Blacksite }
+    }
+
+    fn restarted_by_blacksite(&mut self) {
+        *self = Self::Blacksite;
+    }
+
+    fn is_ours(self) -> bool {
+        self == Self::Blacksite
+    }
+}
+
 /// Errors are for the player to read.
 pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offline: bool, started: impl FnOnce()) -> Result<(), String> {
     let connect = safe_connect_args(&args.connect)?;
@@ -1075,11 +1100,10 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
     if offline && !steam_running() && remembered_account(steam_id).is_none() {
         return Err("This game uses anti-cheat and runs through the official Steam client. Steam can only start offline for an account it remembers: sign in to Steam once with \"Remember me\" while online.".into());
     }
-    // Started here just for this game: it closes again afterwards.
-    let ours = !steam_running();
     // Keep the child handle alive for the whole game session. On Windows this
     // is the identity of the Steam process BLACKSITE actually launched.
-    let mut launched_steam = if ours {
+    let mut ownership = SteamSessionOwnership::at_entry(steam_running());
+    let mut launched_steam = if ownership.is_ours() {
         Some(start_steam(&exe, steam_id, offline)?)
     } else {
         None
@@ -1090,13 +1114,18 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
         if remembered_account(steam_id).is_some() {
             tracing::info!("Steam is waiting for an account; restarting it signed in to this one");
             quiet(Command::new(&exe).arg("-shutdown")).spawn().map_err(|e| format!("Couldn't restart Steam: {e}"))?;
-            wait_until(Duration::from_secs(60), || !steam_running());
+            if !wait_until(Duration::from_secs(60), || !steam_running()) {
+                return Err("Steam didn't close before the account restart. No second client was started; close Steam and try again.".into());
+            }
             launched_steam = Some(start_steam(&exe, steam_id, offline)?);
+            ownership.restarted_by_blacksite();
         }
     }
     if !wait_until(Duration::from_secs(60), signed_in) {
         return Err("Steam is running but not signed in. Sign in to the Steam window, then press Play again.".into());
     }
+    let ours = ownership.is_ours();
+    debug_assert_eq!(ours, launched_steam.is_some(), "Steam ownership must match the retained Child handle");
     restore_login_user();
     let mut cmd = Command::new(&exe);
     cmd.arg("-applaunch").arg(app_id.to_string()).args(split_args(&args.user)).args(&connect);
@@ -1838,6 +1867,25 @@ mod steam_drm_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steam_started_by_blacksite_is_owned() {
+        assert!(SteamSessionOwnership::at_entry(false).is_ours());
+    }
+
+    #[test]
+    fn a_preexisting_steam_session_stays_external_until_blacksite_restarts_it() {
+        let mut ownership = SteamSessionOwnership::at_entry(true);
+        assert!(!ownership.is_ours());
+        ownership.restarted_by_blacksite();
+        assert!(ownership.is_ours());
+    }
+
+    #[test]
+    fn a_preexisting_signed_in_steam_session_is_not_owned() {
+        let ownership = SteamSessionOwnership::at_entry(true);
+        assert!(!ownership.is_ours());
+    }
 
     #[test]
     fn steam_closes_only_after_no_game_has_run_for_a_while() {
