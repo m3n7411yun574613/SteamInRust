@@ -60,3 +60,8 @@ GitHub Actions запускает проверки на Windows и macOS. На m
 ## Память
 
 Основная метрика бюджета — Private Working Set. Working Set и Private Commit записываются отдельно. CS2 исключён. Если Windows не даёт прочитать часть процессов или не предоставляет Private Working Set, замер считается неполным и не подтверждает 150 MiB.
+
+
+### Регрессия миграции старых настроек
+
+Тест `settings_from_before_theme_packages_still_load` проверяет, что старые темы Aurora/SteamInRust сопоставляются с `ui::themes::LEGACY_ID`, а не с новой темой BLACKSITE. Новая установка без legacy theme по-прежнему получает `DEFAULT_ID`. Run #105 выявил три устаревших ожидания в тесте; они исправлены без изменения production-логики.

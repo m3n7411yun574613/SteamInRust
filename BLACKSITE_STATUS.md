@@ -66,3 +66,10 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 - `cargo build --workspace`, `cargo test --workspace`, `cargo test -p voice` и Windows preview/package были пропущены; macOS job отменён. Артефактов этого прогона нет.
 - Причина устранена в коммите `b5a5aa64b7e893454d9564f5f0fd832d73cb8f5b`: цикл заменён на поиск первого совпадения AppID через `.find()`; если совпадения в ответе нет, обработка продолжает следующий ответ.
 - Run #102 на `fda2e9a` был отменён после обновления ветки. Run #103 на `15075df` был superseded до завершения; run #104 на `3e55bc1` ещё не дал результата и заменён дополнительной защитой отложенного shutdown через исходный `Child` handle. Проверки Windows/macOS build/test/package для актуального HEAD остаются неподтверждёнными.
+
+
+### Последний CI — run #105
+
+- Windows: `cargo check` и Clippy прошли; `cargo test --workspace` завершился с 173 passed, 1 failed, 2 ignored.
+- Единственный сбой — `app::prefs_tests::settings_from_before_theme_packages_still_load`: тест ожидал BLACKSITE для старой темы Aurora, хотя миграция намеренно сохраняет соответствующую старую тему SteamInRust (`LEGACY_ID`). Исправлены три ошибочных ожидания в тесте; логика миграции не менялась.
+- macOS job был отменён, сборка/пакетирование после упавшего test step не запускались. Исправление ожидает нового CI.
