@@ -1104,9 +1104,10 @@ impl OwnedSteamProcess {
 
 impl Drop for OwnedSteamProcess {
     fn drop(&mut self) {
-        #[cfg(windows)]
-        if let Some(child) = self.child.take() {
-            close_steam_when_idle(self.exe.clone(), child);
+        if cfg!(windows) {
+            if let Some(child) = self.child.take() {
+                close_steam_when_idle(self.exe.clone(), child);
+            }
         }
     }
 }
@@ -1158,7 +1159,8 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
         return Err("Steam is running but not signed in. Sign in to the Steam window, then press Play again.".into());
     }
     let ours = ownership.is_ours();
-    debug_assert_eq!(ours, launched_steam.is_some(), "Steam ownership must match the retained Child handle");
+    let launched_pid = launched_steam.as_ref().map(|steam| steam.child().id());
+    debug_assert_eq!(ours, launched_pid.is_some(), "Steam ownership must match the retained Child handle");
     restore_login_user();
     let mut cmd = Command::new(&exe);
     cmd.arg("-applaunch").arg(app_id.to_string()).args(split_args(&args.user)).args(&connect);
