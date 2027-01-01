@@ -2,7 +2,7 @@
 //! entry, updating in place and uninstalling. Per-user only (no admin).
 
 use std::io::{Cursor, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -83,19 +83,22 @@ pub fn install(opts: &Options, p: &Shared, wait: Duration) -> Result<(), String>
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
         let Some(rel) = f.enclosed_name() else { continue };
-        let out = opts.dir.join(&rel);
+        let out = safe_install_path(&opts.dir, &rel)?;
         if f.is_dir() {
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            safe_install_path(&opts.dir, &rel)?;
             continue;
         }
-        if let Some(parent) = out.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        if let Some(parent) = rel.parent() {
+            let parent_out = safe_install_path(&opts.dir, parent)?;
+            std::fs::create_dir_all(&parent_out).map_err(|e| e.to_string())?;
         }
+        safe_install_path(&opts.dir, &rel)?;
         let name = rel.display().to_string();
         set(p, |g| g.file = format!("Extract: {name}"));
         let mut data = Vec::with_capacity(f.size() as usize);
         f.read_to_end(&mut data).map_err(|e| e.to_string())?;
-        replace_file(&out, &data)?;
+        replace_file(&opts.dir, &rel, &data)?;
         written += data.len() as u64;
         log(p, format!("Extract: {}... 100%", rel.display()));
         set(p, |g| {
@@ -109,7 +112,7 @@ pub fn install(opts: &Options, p: &Shared, wait: Duration) -> Result<(), String>
     let un = opts.dir.join(UNINSTALL_EXE);
     if me != un {
         let bytes = std::fs::read(&me).map_err(|e| e.to_string())?;
-        replace_file(&un, &bytes)?;
+        replace_file(&opts.dir, Path::new(UNINSTALL_EXE), &bytes)?;
         log(p, format!("Created uninstaller: {}", un.display()));
     }
     set(p, |g| {
@@ -401,19 +404,108 @@ fn data_dirs() -> Vec<PathBuf> {
     ["APPDATA", "LOCALAPPDATA"].iter().filter_map(|v| std::env::var_os(v)).map(|b| PathBuf::from(b).join("SteamInRust")).collect()
 }
 
-/// Write `data` to `path`, also when an old copy is in the way.
-fn replace_file(path: &Path, data: &[u8]) -> Result<(), String> {
-    let tmp = path.with_extension("new");
+/// Return true for a symlink on Unix and any reparse point on Windows.
+fn is_reparse_point(metadata: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
     {
-        let mut f = std::fs::File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        f.write_all(data).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        f.sync_all().map_err(|e| format!("{}: {e}", tmp.display()))?;
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}
+
+/// Resolve a payload-relative path without traversing an existing symlink or
+/// Windows reparse point below the selected installation directory.
+///
+/// The root itself is canonicalized deliberately: a user may choose an
+/// installation directory that is itself a junction, but payload entries
+/// must not redirect individual writes somewhere else.
+fn safe_install_path(root: &Path, relative: &Path) -> Result<PathBuf, String> {
+    let root = root
+        .canonicalize()
+        .map_err(|error| format!("could not resolve install directory {}: {error}", root.display()))?;
+    let components: Vec<_> = relative.components().collect();
+    let mut candidate = root;
+
+    for (index, component) in components.iter().enumerate() {
+        let Component::Normal(name) = component else {
+            return Err(format!("unsafe relative install path: {}", relative.display()));
+        };
+        candidate.push(name);
+
+        match std::fs::symlink_metadata(&candidate) {
+            Ok(metadata) => {
+                if is_reparse_point(&metadata) {
+                    return Err(format!(
+                        "refusing to write through a symlink or reparse point: {}",
+                        candidate.display()
+                    ));
+                }
+                if index + 1 < components.len() && !metadata.is_dir() {
+                    return Err(format!(
+                        "non-directory component in install path: {}",
+                        candidate.display()
+                    ));
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+            Err(error) => {
+                return Err(format!("could not inspect install path {}: {error}", candidate.display()));
+            }
+        }
     }
 
-    if !path.exists() {
-        return std::fs::rename(&tmp, path).map_err(|e| {
+    Ok(candidate)
+}
+
+/// Write data into an installation-relative path without following an
+/// existing reparse point or truncating a pre-existing temporary file.
+fn replace_file(root: &Path, relative: &Path, data: &[u8]) -> Result<(), String> {
+    let path = safe_install_path(root, relative)?;
+    let mut temporary_name = relative
+        .file_name()
+        .ok_or_else(|| format!("install path has no file name: {}", relative.display()))?
+        .to_os_string();
+    temporary_name.push(".blacksite-new");
+    let temporary_relative = relative.with_file_name(temporary_name);
+    let tmp = safe_install_path(root, &temporary_relative)?;
+
+    {
+        // create_new is exclusive: it refuses an existing file, hard link,
+        // symlink, or reparse point instead of following/truncating it.
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|error| format!("could not create temporary file {}: {error}", tmp.display()))?;
+        if let Err(error) = file.write_all(data).and_then(|_| file.sync_all()) {
+            drop(file);
             let _ = std::fs::remove_file(&tmp);
-            format!("{}: {e}", path.display())
+            return Err(format!("could not write temporary file {}: {error}", tmp.display()));
+        }
+    }
+
+    let target_exists = match std::fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.is_file() => true,
+        Ok(_) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("install target is not a regular file: {}", path.display()));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+        Err(error) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("could not inspect install target {}: {error}", path.display()));
+        }
+    };
+
+    if !target_exists {
+        return std::fs::rename(&tmp, &path).map_err(|error| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("{}: {error}", path.display())
         });
     }
 
@@ -421,21 +513,32 @@ fn replace_file(path: &Path, data: &[u8]) -> Result<(), String> {
     // rollback file until the new file is in place; if replacement fails,
     // restore the previous version instead of leaving the install broken.
     let old = path.with_extension("old");
-    if old.exists() {
-        std::fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+    match std::fs::symlink_metadata(&old) {
+        Ok(_) => {
+            if let Err(error) = std::fs::remove_file(&old) {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(format!("could not remove previous rollback file {}: {error}", old.display()));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("could not inspect previous rollback file {}: {error}", old.display()));
+        }
     }
-    std::fs::rename(path, &old).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("{}: {e}", path.display())
-    })?;
 
-    match std::fs::rename(&tmp, path) {
+    if let Err(error) = std::fs::rename(&path, &old) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("{}: {error}", path.display()));
+    }
+
+    match std::fs::rename(&tmp, &path) {
         Ok(()) => {
             let _ = std::fs::remove_file(&old);
             Ok(())
         }
         Err(error) => {
-            let restore = std::fs::rename(&old, path);
+            let restore = std::fs::rename(&old, &path);
             let _ = std::fs::remove_file(&tmp);
             match restore {
                 Ok(()) => Err(format!("{}: {error}; previous file restored", path.display())),
@@ -676,13 +779,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("app.bin");
 
-        replace_file(&file, b"old version").unwrap();
+        replace_file(&dir, Path::new("app.bin"), b"old version").unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"old version");
 
-        replace_file(&file, b"new version").unwrap();
+        replace_file(&dir, Path::new("app.bin"), b"new version").unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"new version");
         assert!(!file.with_extension("old").exists());
-        assert!(!file.with_extension("new").exists());
+        assert!(!dir.join("app.bin.blacksite-new").exists());
 
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -825,7 +928,7 @@ mod tests {
         let linked_parent = dir.join("nested");
         create_directory_link(&linked_parent, &outside);
 
-        let result = replace_file(&linked_parent.join("payload.bin"), b"must stay inside");
+        let result = replace_file(&dir, Path::new("nested/payload.bin"), b"must stay inside");
         assert!(
             result.is_err(),
             "installation must reject writes through a nested symlink or junction"
@@ -846,12 +949,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
 
         let destination = dir.join("app.bin");
-        let temporary = destination.with_extension("new");
+        let temporary = destination.with_file_name("app.bin.blacksite-new");
         let unrelated = dir.join("unrelated.bin");
         std::fs::write(&unrelated, b"original unrelated data").unwrap();
         std::fs::hard_link(&unrelated, &temporary).unwrap();
 
-        let result = replace_file(&destination, b"replacement");
+        let result = replace_file(&dir, Path::new("app.bin"), b"replacement");
         assert!(
             result.is_err(),
             "an existing temporary path must not be opened or truncated"
