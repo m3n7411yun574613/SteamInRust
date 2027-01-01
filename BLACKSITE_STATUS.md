@@ -1,6 +1,6 @@
 # BLACKSITE — текущий статус
 
-**Обновлено:** 30 декабря 2026 года  
+**Обновлено:** 1 января 2027 года  
 **Репозиторий:** m3n7411yun574613/SteamInRust  
 **Ветка:** blacksite/experimental-client  
 **PR:** [#1](https://github.com/m3n7411yun574613/SteamInRust/pull/1)  
@@ -29,7 +29,8 @@ BLACKSITE — нативный desktop-клиент на Rust/egui. Основн
 - Steam может повторно создать WebHelper после однократного завершения; операция best-effort.
 - Не подтверждены реальные smoke-тесты чистой установки, обновления, удаления, VAC и Steamworks.
 - CI проверяет состав Portable ZIP, SHA-256 и ZIP payload, передаваемый Setup. Создание артефактов и проверка встроенного payload не заменяют реальный запуск установщика в Windows.
-- `steam_process.rs` получает borrowed handle исходного Steam из `Child`, сверяет PID/состояние/image name и пересобирает дерево перед TerminateProcess; отложенный shutdown тоже держит исходный `Child` и прекращает работу, если процесс завершился или сменился. добавлены regression-тесты на PID reuse и чужое дерево. Windows CI и реальный smoke-test этого изменения ещё ожидаются.
+- `steam_process.rs` получает borrowed handle исходного Steam из `Child`, сверяет PID/состояние/image name и пересобирает дерево перед TerminateProcess; отложенный shutdown тоже держит исходный `Child` и прекращает работу, если процесс завершился или сменился. Добавлены regression-тесты на PID reuse и чужое дерево.
+- `OwnedSteamProcess` сразу после spawn удерживает `Child` и при любом выходе из `run_through_steam()` передаёт его watcher’у. Это закрывает ранние возвраты при неудачном старте Steam, таймауте авторизации, ошибке `-applaunch` и таймауте запуска игры. Watcher по-прежнему сверяет исходный PID/процесс и не завершает чужой Steam. Windows CI и реальный smoke-test ещё ожидаются.
 - Обновление файлов пока не является транзакцией на уровне всего payload: откат реализован для отдельного файла.
 - Полный аудит зависимостей, лицензий, ресурсов и Windows runtime ещё не закончен.
 
@@ -102,3 +103,10 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 - Windows: `cargo check --workspace`, `cargo clippy --workspace --all-targets` и `cargo build --workspace` прошли. `cargo test --workspace` остановился на одном тесте UI-темы: `blacksite_is_the_default_and_original_theme_stays_available`, 21 passed, 1 failed, 1 ignored.
 - macOS: те же check/Clippy/build прошли; UI-тест упал на том же assertion. Фактический BLACKSITE TOML задаёт `game_card = "cover"`, а тест требовал `Header`. Это устаревшая проверка внутреннего визуального решения, а не ошибка рендеринга: round-trip тест уже проверяет сохранение полного набора параметров встроенных тем.
 - Удалено только избыточное assertion на конкретный CardStyle; поведение и файлы темы не менялись. Новый CI нужен для подтверждения полного workspace test на обеих платформах.
+
+
+### RAII-очистка Steam при ошибке запуска — 1 января 2027
+
+- Исправлен известный lifecycle-дефект: раньше отложенный shutdown передавался watcher’у только после того, как Steam успешно запустил игру. Любой ранний возврат оставлял собственный Steam без штатного cleanup; отдельный таймаут внутри `start_steam()` также терял `Child`.
+- Добавлен `OwnedSteamProcess`: guard создаётся сразу после `Command::spawn`, удерживает исходный `Child` и передаёт handle существующему watcher’у при Drop. Чужие/предварительно запущенные Steam-сессии guard не получают.
+- Добавлен regression-тест сохранения PID исходного дочернего процесса. Проверка автоматическим CI ожидается; реальное поведение Steam на Windows ещё не подтверждено.

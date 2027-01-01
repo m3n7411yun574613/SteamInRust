@@ -1082,6 +1082,35 @@ impl SteamSessionOwnership {
     }
 }
 
+/// Owns the exact Steam process started by BLACKSITE.
+///
+/// Dropping the guard transfers its Child handle to the idle-shutdown watcher.
+/// This also covers every early return from run_through_steam (sign-in timeout,
+/// -applaunch failure, and game-start timeout), not only the success path.
+struct OwnedSteamProcess {
+    exe: PathBuf,
+    child: Option<Child>,
+}
+
+impl OwnedSteamProcess {
+    fn new(exe: PathBuf, child: Child) -> Self {
+        Self { exe, child: Some(child) }
+    }
+
+    fn child(&self) -> &Child {
+        self.child.as_ref().expect("owned Steam process handle is present")
+    }
+}
+
+impl Drop for OwnedSteamProcess {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        if let Some(child) = self.child.take() {
+            close_steam_when_idle(self.exe.clone(), child);
+        }
+    }
+}
+
 /// Run a game through the official client (started with `-silent` if it
 /// isn't running) and block until the game closes. `started` is called once
 /// Steam reports the game running. `steam_id` is the SteamInRust account:
@@ -1147,7 +1176,7 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
     if ours && app_id.to_string() == "730" {
         if std::env::var_os("BLACKSITE_KEEP_STEAMWEBHELPER").is_some() {
             tracing::info!("CS2 headless Steam trim disabled by BLACKSITE_KEEP_STEAMWEBHELPER");
-        } else if let Some(child) = launched_steam.as_ref().filter(|child| {
+        } else if let Some(child) = launched_steam.as_ref().map(OwnedSteamProcess::child).filter(|child| {
             win::reg_dword(ACTIVE, "pid") == Some(child.id()) && win::is_steam_process(child.id())
         }) {
             let report = crate::steam_process::trim_webhelpers_and_measure(child.id(), child.as_raw_handle());
@@ -1186,9 +1215,11 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
             tracing::warn!("CS2 headless Steam trim skipped: the active Steam PID no longer matches the process handle launched by BLACKSITE");
         }
     }
-    if ours && cfg!(windows) {
-        if let Some(child) = launched_steam.take() {
-            close_steam_when_idle(exe, child);
+    // Drop hands our Child handle to the idle watcher before waiting for the
+    // game to exit. The same guard also runs on every error path above.
+    if ours {
+        if launched_steam.is_some() {
+            drop(launched_steam.take());
         } else {
             tracing::warn!("Steam was launched here but its process handle is no longer available; delayed shutdown skipped");
         }
@@ -1311,16 +1342,19 @@ fn close_steam_when_idle(exe: PathBuf, mut child: Child) {
     });
 }
 
-fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<Child, String> {
+fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<OwnedSteamProcess, String> {
     match auto_login(steam_id, offline) {
         Some(account) => tracing::info!("starting the official Steam client in the background, signed in as {account}"),
         None => tracing::info!("starting the official Steam client in the background (it doesn't remember this account)"),
     }
     let child = quiet(Command::new(exe).arg("-silent")).spawn().map_err(|e| format!("Couldn't start Steam: {e}"))?;
+    // Create the guard immediately after spawn. If readiness times out, Drop
+    // still transfers the process handle to the safe, identity-checked watcher.
+    let process = OwnedSteamProcess::new(exe.to_path_buf(), child);
     if !wait_until(Duration::from_secs(90), steam_running) {
         return Err("Steam didn't start. Open Steam yourself, then press Play again.".into());
     }
-    Ok(child)
+    Ok(process)
 }
 
 /// Steam's output isn't ours to show.
@@ -1889,6 +1923,18 @@ mod tests {
     fn a_preexisting_signed_in_steam_session_is_not_owned() {
         let ownership = SteamSessionOwnership::at_entry(true);
         assert!(!ownership.is_ours());
+    }
+
+    #[test]
+    fn owned_steam_guard_keeps_the_spawned_process_identity() {
+        #[cfg(windows)]
+        let mut child = Command::new("cmd").args(["/C", "exit", "0"]).spawn().unwrap();
+        #[cfg(unix)]
+        let mut child = Command::new("sh").args(["-c", "exit 0"]).spawn().unwrap();
+        let pid = child.id();
+        let _ = child.wait();
+        let owned = OwnedSteamProcess::new(PathBuf::from("steam.exe"), child);
+        assert_eq!(owned.child().id(), pid);
     }
 
     #[test]

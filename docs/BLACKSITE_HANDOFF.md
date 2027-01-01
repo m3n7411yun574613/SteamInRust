@@ -1,6 +1,6 @@
 # BLACKSITE — Session Handoff
 
-**Updated:** 2026-12-30  
+**Updated:** 2027-01-01  
 **Repository:** m3n7411yun574613/SteamInRust  
 **Working branch:** `blacksite/experimental-client`  
 **Pull request:** #1, targets the fork's `main`.
@@ -8,6 +8,7 @@
 ## Current state
 
 - All new work remains isolated to `blacksite/experimental-client`; neither `main` nor upstream is modified.
+- A new `OwnedSteamProcess` RAII guard retains the original Steam `Child` immediately after spawn and transfers it to the identity-checked idle watcher on every exit path, including startup/sign-in/`-applaunch`/game-start failures. Existing player-owned Steam sessions remain external. This change is awaiting CI and Windows runtime verification.
 - The latest source batch includes the PICS Clippy fix and Steam WebHelper PID-reuse hardening. The root Steam process is identified through the original `Child` handle returned by `Command::spawn`. The delayed-shutdown watcher also retains that `Child` and stops if the original process exits or the active PID changes. Nested WebHelpers are scheduled deepest-first. Steam ownership now transfers to BLACKSITE when it restarts an already-running unsigned session for a remembered account; the restart fails closed if the old process does not exit within 60 seconds.
 - The default BLACKSITE palette was changed to a neutral graphite/charcoal dark theme. Windows screenshot comparison against the official Steam client remains outstanding.
 - COMMS is no longer a static sample screen. It loads actual Steam group chats and channels, uses the existing group-history/send/read-acknowledgement commands, and joins/leaves actual Steam voice rooms through the existing client voice state machine.
