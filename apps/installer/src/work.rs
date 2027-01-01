@@ -793,4 +793,76 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
+    fn create_directory_link(link: &Path, target: &Path) {
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    #[cfg(windows)]
+    fn create_directory_link(link: &Path, target: &Path) {
+        let output = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "could not create test junction: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[test]
+    fn replace_file_rejects_reparse_point_in_parent_directory() {
+        let dir = test_path("reparse-parent");
+        let outside = test_path("reparse-outside");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&outside);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let linked_parent = dir.join("nested");
+        create_directory_link(&linked_parent, &outside);
+
+        let result = replace_file(&linked_parent.join("payload.bin"), b"must stay inside");
+        assert!(
+            result.is_err(),
+            "installation must reject writes through a nested symlink or junction"
+        );
+        assert!(
+            !outside.join("payload.bin").exists(),
+            "a reparse point must not redirect payload writes outside the install directory"
+        );
+
+        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::remove_dir_all(&outside).unwrap();
+    }
+
+    #[test]
+    fn replace_file_does_not_follow_a_preexisting_new_hard_link() {
+        let dir = test_path("new-hard-link");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let destination = dir.join("app.bin");
+        let temporary = destination.with_extension("new");
+        let unrelated = dir.join("unrelated.bin");
+        std::fs::write(&unrelated, b"original unrelated data").unwrap();
+        std::fs::hard_link(&unrelated, &temporary).unwrap();
+
+        let result = replace_file(&destination, b"replacement");
+        assert!(
+            result.is_err(),
+            "an existing temporary path must not be opened or truncated"
+        );
+        assert_eq!(
+            std::fs::read(&unrelated).unwrap(),
+            b"original unrelated data",
+            "the installer must not modify the target of an existing hard link"
+        );
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
 }
