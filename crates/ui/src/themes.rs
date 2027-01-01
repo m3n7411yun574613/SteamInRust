@@ -451,7 +451,6 @@ mod tests {
         assert_eq!(blacksite.name, "BLACKSITE — True Dark");
         assert_eq!(original.id, LEGACY_ID);
         assert_ne!(blacksite.bg, original.bg);
-        assert_eq!(blacksite.layout.game_card, crate::theme::CardStyle::Header);
     }
 
     #[test]

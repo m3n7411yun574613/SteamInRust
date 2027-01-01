@@ -54,3 +54,6 @@
 
 
 - Исправлен lifecycle bug для unsigned Steam: если BLACKSITE перезапускал уже открытый клиент ради входа в remembered account, новый процесс теперь считается принадлежащим BLACKSITE и после игры попадает под штатное закрытие/cleanup. Ожидание остановки старого Steam стало fail-closed; добавлены три unit-теста состояния владения.
+
+
+- CI #111 обнаружил последний устаревший тестовый контракт: assertion требовал `CardStyle::Header`, хотя BLACKSITE theme.toml задаёт `cover`. Удалён этот change-detector: конкретный стиль карточек остаётся частью темы, а общий round-trip тест проверяет сохранение theme config. Production-код и theme assets не менялись.

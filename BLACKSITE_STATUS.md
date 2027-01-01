@@ -95,3 +95,10 @@ Workflow CI проверяет Windows и macOS через cargo check, clippy, 
 - Добавлено явное состояние SteamSessionOwnership: уже существующая сессия остаётся внешней; после успешного перезапуска BLACKSITE забирает владение новым экземпляром. Состояние проверяется тремя unit-тестами и debug assertion согласуется с наличием сохранённого Child.
 - Ожидание остановки старого Steam теперь fail-closed: если за 60 секунд процесс не завершился, второй запуск не выполняется и пользователю возвращается понятная ошибка.
 - Run #109 на момент последней проверки оставался в cargo check --workspace; новый коммит запускает свежий CI #110. До его завершения код и тесты не считаются подтверждёнными.
+
+
+### CI #111 — 1 января 2027
+
+- Windows: `cargo check --workspace`, `cargo clippy --workspace --all-targets` и `cargo build --workspace` прошли. `cargo test --workspace` остановился на одном тесте UI-темы: `blacksite_is_the_default_and_original_theme_stays_available`, 21 passed, 1 failed, 1 ignored.
+- macOS: те же check/Clippy/build прошли; UI-тест упал на том же assertion. Фактический BLACKSITE TOML задаёт `game_card = "cover"`, а тест требовал `Header`. Это устаревшая проверка внутреннего визуального решения, а не ошибка рендеринга: round-trip тест уже проверяет сохранение полного набора параметров встроенных тем.
+- Удалено только избыточное assertion на конкретный CardStyle; поведение и файлы темы не менялись. Новый CI нужен для подтверждения полного workspace test на обеих платформах.
