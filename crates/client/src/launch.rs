@@ -1100,6 +1100,11 @@ impl OwnedSteamProcess {
     fn child(&self) -> &Child {
         self.child.as_ref().expect("owned Steam process handle is present")
     }
+
+    /// Detach without shutting down Steam so the player can sign in manually.
+    fn detach(mut self) -> Child {
+        self.child.take().expect("owned Steam process handle is present")
+    }
 }
 
 impl Drop for OwnedSteamProcess {
@@ -1156,6 +1161,11 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
         }
     }
     if !wait_until(Duration::from_secs(60), signed_in) {
+        // The player must be able to finish signing in to this Steam instance.
+        // A retry will then attach to the now player-owned session.
+        if let Some(steam) = launched_steam.take() {
+            drop(steam.detach());
+        }
         return Err("Steam is running but not signed in. Sign in to the Steam window, then press Play again.".into());
     }
     let ours = ownership.is_ours();
@@ -1937,6 +1947,26 @@ mod tests {
         let _ = child.wait();
         let owned = OwnedSteamProcess::new(PathBuf::from("steam.exe"), child);
         assert_eq!(owned.child().id(), pid);
+    }
+
+    #[test]
+    fn detaching_owned_steam_leaves_the_process_running_for_manual_sign_in() {
+        #[cfg(windows)]
+        let child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).spawn().unwrap();
+        #[cfg(unix)]
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+
+        let pid = child.id();
+        let owned = OwnedSteamProcess::new(PathBuf::from("steam.exe"), child);
+        let mut detached = owned.detach();
+
+        assert_eq!(detached.id(), pid);
+        assert!(
+            matches!(detached.try_wait(), Ok(None)),
+            "detached Steam process must stay alive for manual sign-in"
+        );
+        detached.kill().unwrap();
+        detached.wait().unwrap();
     }
 
     #[test]
