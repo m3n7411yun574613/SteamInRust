@@ -1371,7 +1371,7 @@ fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<OwnedSteamPro
     let child = quiet(Command::new(exe).arg("-silent")).spawn().map_err(|e| format!("Couldn't start Steam: {e}"))?;
     // Create the guard immediately after spawn. If readiness times out, Drop
     // still transfers the process handle to the safe, identity-checked watcher.
-    let process = OwnedSteamProcess::new(exe.to_path_buf(), child);
+    let mut process = OwnedSteamProcess::new(exe.to_path_buf(), child);
     // Do not accept an unrelated Steam session as proof that this spawn
     // succeeded. The active Steam PID must match this exact Child handle.
     if !wait_until(Duration::from_secs(90), || launched_steam_is_running(process.child_mut())) {
