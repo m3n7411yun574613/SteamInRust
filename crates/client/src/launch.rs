@@ -228,6 +228,11 @@ pub fn anti_cheat(app: &OwnedApp, install_dir: &Path) -> Option<String> {
 
 /// [`anti_cheat`] for the version made for `os` (the Windows one on a Mac).
 pub fn anti_cheat_for(app: &OwnedApp, install_dir: &Path, os: &str) -> Option<String> {
+    // Counter-Strike 2 (AppID 730) is VAC-protected. Keep it on Valve's
+    // official Steam runtime even when store metadata is incomplete.
+    if app.app_id == 730 {
+        return Some("Valve Anti-Cheat (Counter-Strike 2)".into());
+    }
     if app.categories.contains(&CATEGORY_VAC) {
         return Some("Valve Anti-Cheat".into());
     }
@@ -2162,6 +2167,14 @@ mod tests {
         std::fs::create_dir_all(dir.join("bin")).unwrap();
         // VAC comes from the store category.
         assert_eq!(anti_cheat(&app(vec![8], "game.exe"), &dir).as_deref(), Some("Valve Anti-Cheat"));
+        // CS2 must stay on official Steam even if its category metadata is absent.
+        let mut cs2 = app(vec![], "cs2.exe");
+        cs2.app_id = 730;
+        assert_eq!(anti_cheat(&cs2, &dir).as_deref(), Some("Valve Anti-Cheat (Counter-Strike 2)"));
+        assert_eq!(
+            mode(&cs2, &dir, None),
+            LaunchMode::OfficialSteam { anti_cheat: "Valve Anti-Cheat (Counter-Strike 2)".into() }
+        );
         // Clean folder: none.
         assert_eq!(anti_cheat(&app(vec![2, 22], "game.exe"), &dir), None);
         // Launch option through EAC's bootstrapper.
