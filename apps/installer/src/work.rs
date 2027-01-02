@@ -452,7 +452,7 @@ fn safe_install_path(root: &Path, relative: &Path) -> Result<PathBuf, String> {
                     ));
                 }
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => {
                 return Err(format!("could not inspect install path {}: {error}", candidate.display()));
             }
