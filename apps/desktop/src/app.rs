@@ -204,7 +204,8 @@ impl Default for Prefs {
             disabled: Vec::new(),
             ext_data: HashMap::new(),
             page: "library".into(),
-            overlay_enabled: true,
+            // BLACKSITE ships without the Steam-style overlay enabled.
+            overlay_enabled: false,
             overlay_hotkey: crate::overlay::DEFAULT_HOTKEY.into(),
             screenshot_hotkey: crate::overlay::DEFAULT_SCREENSHOT_KEY.into(),
             auto_login: None,
@@ -372,6 +373,8 @@ impl SteamApp {
             cc.egui_ctx.set_embed_viewports(true);
         }
         let mut prefs: Prefs = cc.storage.and_then(|s| eframe::get_value(s, "prefs")).unwrap_or_default();
+        // Do not restore an old Steam-style overlay preference in BLACKSITE.
+        prefs.overlay_enabled = false;
         // The user's own themes (Settings → Appearance lists them).
         ui::themes::set_user_dir(client::store::config_dir().join("themes"));
         // Settings from before theme packages: the matching package.
@@ -886,7 +889,8 @@ impl SteamApp {
                 Action::MarkRead(id) => {
                     self.state.unread.remove(&id);
                 }
-                Action::ToggleOverlay => self.overlay.toggle(),
+                // The overlay is intentionally disabled in the BLACKSITE first release.
+                Action::ToggleOverlay => {},
                 Action::JoinGame { app_id, connect } => {
                     let now = ctx.input(|i| i.time);
                     if let Err(msg) = client::safe_connect_args(&connect) {
@@ -1429,19 +1433,15 @@ impl SteamApp {
         self.flags.clone()
     }
 
-    /// Give the overlay (and the next game's steamclient) the shortcut and the
-    /// screenshot key.
+    /// Keep the in-game screenshot shortcut in sync with Settings.
     fn apply_hotkeys(&mut self) {
-        self.overlay.set_hotkey(&self.prefs.overlay_hotkey);
-        client::ingame::set_hotkey(&self.prefs.overlay_hotkey);
         client::ingame::set_screenshot_hotkey(&self.prefs.screenshot_hotkey);
     }
 }
 
 impl eframe::App for SteamApp {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        // Transparent so the overlay window can see through; the main window
-        // paints its own background.
+        // The main window paints its own background.
         [0.0, 0.0, 0.0, 0.0]
     }
 
@@ -1568,7 +1568,6 @@ impl eframe::App for SteamApp {
             // Keep the friends window, overlay and notifications alive while hidden.
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
             crate::friends_window::show(self, &ctx, &mut actions);
-            crate::overlay::show(self, &ctx, &mut actions);
             crate::launch_popup::show(self, &ctx);
             crate::tray::show(self, &ctx);
             self.apply_actions(&ctx, actions);
@@ -1632,7 +1631,6 @@ impl eframe::App for SteamApp {
         if signed_in && self.bigpicture.active {
             crate::bigpicture::show(self, ui, &mut actions);
             crate::friends_window::show(self, &ctx, &mut actions);
-            crate::overlay::show(self, &ctx, &mut actions);
             crate::launch_popup::show(self, &ctx);
             crate::tray::show(self, &ctx);
         } else if signed_in {
@@ -1647,7 +1645,6 @@ impl eframe::App for SteamApp {
             crate::shell::friend_dialogs(self, &ctx);
             crate::shell::new_look_prompt(self, &ctx, &mut actions);
             crate::friends_window::show(self, &ctx, &mut actions);
-            crate::overlay::show(self, &ctx, &mut actions);
             crate::launch_popup::show(self, &ctx);
             crate::tray::show(self, &ctx);
             #[cfg(target_os = "macos")]
@@ -1952,11 +1949,11 @@ mod prefs_tests {
         let old = prefs.legacy_theme.clone();
         assert!(old.is_set(), "the old theme is read");
         let choice = old.to_choice();
-        assert_eq!(choice.id, ui::themes::DEFAULT_ID);
+        assert_eq!(choice.id, ui::themes::LEGACY_ID);
         assert_eq!(choice.accent, Some(Color32::from_rgb(200, 10, 10)));
         // At startup: falls back to the default theme keeping custom accent.
         prefs.settle_theme();
-        assert_eq!(prefs.theme.id, ui::themes::DEFAULT_ID);
+        assert_eq!(prefs.theme.id, ui::themes::LEGACY_ID);
         assert_eq!(prefs.theme.accent, Color32::from_rgb(200, 10, 10));
         // New users get the default theme, and aren't asked.
         let mut fresh = Prefs::default();
@@ -1969,7 +1966,7 @@ mod prefs_tests {
         let mut answered: Prefs = ron::from_str(&ron::ser::to_string(&answered).unwrap()).unwrap();
         answered.settle_theme();
         assert!(!answered.wants_new_look_offer());
-        assert_eq!(answered.theme.id, ui::themes::DEFAULT_ID);
+        assert_eq!(answered.theme.id, ui::themes::LEGACY_ID);
         // The Steam-like look starts once and remembers what was there.
         let mut moved: Prefs = ron::from_str(&text).unwrap();
         moved.settle_theme();

@@ -126,13 +126,13 @@ impl<'de> serde::Deserialize<'de> for Logo {
 
 /// RGBA pixels of the app icon at `size` × `size`.
 pub fn icon_rgba(size: u32) -> Vec<u8> {
-    Logo::Purple.rgba(size)
+    render(include_bytes!("../themes/blacksite/images/mark.svg"), size)
 }
 
 /// RGBA pixels of the app icon at `size` × `size`, for places without egui's
 /// image loaders (the installer).
 pub fn logo_rgba(size: u32) -> Vec<u8> {
-    Logo::Purple.rgba(size)
+    render(include_bytes!("../themes/blacksite/images/mark.svg"), size)
 }
 
 /// The Mac app icon at `size` × `size`: `logo` on a dark rounded tile with

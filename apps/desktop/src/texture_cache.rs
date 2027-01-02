@@ -127,6 +127,15 @@ fn base(uri: &str) -> &str {
     }
 }
 
+/// Current number of cached texture handles and their estimated RGBA bytes.
+/// This is a cache estimate, not a measurement of total GPU/driver memory.
+pub fn stats() -> (usize, u64) {
+    let Some(cache) = INSTALLED.get() else { return (0, 0) };
+    let st = cache.state.lock().unwrap_or_else(|e| e.into_inner());
+    let bytes = st.cache.values().map(|entry| entry.bytes as u64).sum();
+    (st.cache.len(), bytes)
+}
+
 /// Called once a frame: advance the clock and, every couple of seconds,
 /// free pictures that aren't drawn any more.
 pub fn tick(ctx: &Context) {

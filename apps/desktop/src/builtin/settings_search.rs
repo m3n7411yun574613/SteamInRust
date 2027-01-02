@@ -50,9 +50,9 @@ const SETTINGS: &[Hit] = {
         (Folders, "Library folders"),
         (Folders, "Installed games"),
         (Cloud, "Steam Cloud"),
-        (Overlay, "In-game overlay"),
-        (Overlay, "Screenshots"),
-        (Overlay, "FPS counter"),
+        (Screenshots, "Screenshots"),
+        (Screenshots, "Take a screenshot"),
+        (Screenshots, "FPS counter"),
         (Accessibility, "Interface size"),
         (Accessibility, "Scroll speed"),
         (About, "Data folder"),
@@ -175,7 +175,7 @@ mod tests {
             let mut out = egui.run_ui(raw, |ui| {
                 let mut ctx = Ctx::new(&state, &local, &theme, 1.0, &client, &mut registry, &mut actions);
                 target(ui, "FPS counter");
-                settings::overlay(ui, &theme, &mut ctx, &flags);
+                settings::screenshots(ui, &theme, &flags);
                 assert!(ui.data(|d| d.get_temp::<&'static str>(target_id())).is_none());
                 target(ui, "New chat messages");
                 settings::notifications(ui, &theme, &flags);
@@ -194,9 +194,9 @@ mod tests {
     fn individual_settings_match_by_label_or_keyword() {
         let mut search = Search::default();
         for (input, section, label) in [
-            (" FPS ", Section::Overlay, "FPS counter"),
+            (" FPS ", Section::Screenshots, "FPS counter"),
             ("cache", Section::Folders, "Picture cache"),
-            ("Overlay", Section::Overlay, "In-game overlay"),
+            ("screenshots", Section::Screenshots, "Screenshots"),
             ("MOVE games", Section::Folders, "Installed games"),
             ("bandwidth", Section::Downloads, "Limit bandwidth"),
             ("speed limit", Section::Downloads, "Temporary speed limit"),

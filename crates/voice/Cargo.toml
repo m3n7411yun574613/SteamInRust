@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Pure-Rust RNNoise. Keep CLI, C API and training features disabled.
+nnnoiseless = { version = "=0.5.2", default-features = false }
 serde_json.workspace = true
 tracing.workspace = true
 # The official Opus voice codec, built from source (needs CMake).

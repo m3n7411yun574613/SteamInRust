@@ -18,6 +18,8 @@
 use model::{AppId, OwnedApp};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+#[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -226,6 +228,11 @@ pub fn anti_cheat(app: &OwnedApp, install_dir: &Path) -> Option<String> {
 
 /// [`anti_cheat`] for the version made for `os` (the Windows one on a Mac).
 pub fn anti_cheat_for(app: &OwnedApp, install_dir: &Path, os: &str) -> Option<String> {
+    // Counter-Strike 2 (AppID 730) is VAC-protected. Keep it on Valve's
+    // official Steam runtime even when store metadata is incomplete.
+    if app.app_id == 730 {
+        return Some("Valve Anti-Cheat (Counter-Strike 2)".into());
+    }
     if app.categories.contains(&CATEGORY_VAC) {
         return Some("Valve Anti-Cheat".into());
     }
@@ -1051,6 +1058,74 @@ fn wait_until(limit: Duration, mut f: impl FnMut() -> bool) -> bool {
     f()
 }
 
+/// Whether the active official Steam session belongs to this launch.
+///
+/// A session that was already running belongs to the player. If BLACKSITE
+/// must restart an unsigned existing session to select a remembered account,
+/// ownership transfers to BLACKSITE because it created the replacement process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SteamSessionOwnership {
+    Existing,
+    Blacksite,
+}
+
+impl SteamSessionOwnership {
+    fn at_entry(steam_was_running: bool) -> Self {
+        if steam_was_running {
+            Self::Existing
+        } else {
+            Self::Blacksite
+        }
+    }
+
+    fn restarted_by_blacksite(&mut self) {
+        *self = Self::Blacksite;
+    }
+
+    fn is_ours(self) -> bool {
+        self == Self::Blacksite
+    }
+}
+
+/// Owns the exact Steam process started by BLACKSITE.
+///
+/// Dropping the guard transfers its Child handle to the idle-shutdown watcher.
+/// This also covers every early return from run_through_steam (sign-in timeout,
+/// -applaunch failure, and game-start timeout), not only the success path.
+struct OwnedSteamProcess {
+    exe: PathBuf,
+    child: Option<Child>,
+}
+
+impl OwnedSteamProcess {
+    fn new(exe: PathBuf, child: Child) -> Self {
+        Self { exe, child: Some(child) }
+    }
+
+    fn child(&self) -> &Child {
+        self.child.as_ref().expect("owned Steam process handle is present")
+    }
+
+    fn child_mut(&mut self) -> &mut Child {
+        self.child.as_mut().expect("owned Steam process handle is present")
+    }
+
+    /// Detach without shutting down Steam so the player can sign in manually.
+    fn detach(mut self) -> Child {
+        self.child.take().expect("owned Steam process handle is present")
+    }
+}
+
+impl Drop for OwnedSteamProcess {
+    fn drop(&mut self) {
+        if cfg!(windows) {
+            if let Some(child) = self.child.take() {
+                close_steam_when_idle(self.exe.clone(), child);
+            }
+        }
+    }
+}
+
 /// Run a game through the official client (started with `-silent` if it
 /// isn't running) and block until the game closes. `started` is called once
 /// Steam reports the game running. `steam_id` is the SteamInRust account:
@@ -1073,24 +1148,38 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
     if offline && !steam_running() && remembered_account(steam_id).is_none() {
         return Err("This game uses anti-cheat and runs through the official Steam client. Steam can only start offline for an account it remembers: sign in to Steam once with \"Remember me\" while online.".into());
     }
-    // Started here just for this game: it closes again afterwards.
-    let ours = !steam_running();
-    if ours {
-        start_steam(&exe, steam_id, offline)?;
-    }
+    // Keep the child handle alive for the whole game session. On Windows this
+    // is the identity of the Steam process BLACKSITE actually launched.
+    let mut ownership = SteamSessionOwnership::at_entry(steam_running());
+    let mut launched_steam = if ownership.is_ours() {
+        Some(start_steam(&exe, steam_id, offline)?)
+    } else {
+        None
+    };
     if !wait_until(Duration::from_secs(20), signed_in) && win::reg_dword(ACTIVE, "ActiveUser").unwrap_or(0) == 0 {
         // Waiting at the account picker or the sign-in window: nobody is
         // signed in, so restarting it signed in to this account loses nothing.
         if remembered_account(steam_id).is_some() {
             tracing::info!("Steam is waiting for an account; restarting it signed in to this one");
             quiet(Command::new(&exe).arg("-shutdown")).spawn().map_err(|e| format!("Couldn't restart Steam: {e}"))?;
-            wait_until(Duration::from_secs(60), || !steam_running());
-            start_steam(&exe, steam_id, offline)?;
+            if !wait_until(Duration::from_secs(60), || !steam_running()) {
+                return Err("Steam didn't close before the account restart. No second client was started; close Steam and try again.".into());
+            }
+            launched_steam = Some(start_steam(&exe, steam_id, offline)?);
+            ownership.restarted_by_blacksite();
         }
     }
     if !wait_until(Duration::from_secs(60), signed_in) {
+        // The player must be able to finish signing in to this Steam instance.
+        // A retry will then attach to the now player-owned session.
+        if let Some(steam) = launched_steam.take() {
+            drop(steam.detach());
+        }
         return Err("Steam is running but not signed in. Sign in to the Steam window, then press Play again.".into());
     }
+    let ours = ownership.is_ours();
+    let launched_pid = launched_steam.as_ref().map(|steam| steam.child().id());
+    debug_assert_eq!(ours, launched_pid.is_some(), "Steam ownership must match the retained Child handle");
     restore_login_user();
     let mut cmd = Command::new(&exe);
     cmd.arg("-applaunch").arg(app_id.to_string()).args(split_args(&args.user)).args(&connect);
@@ -1100,8 +1189,61 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
         return Err("Steam didn't start the game. Check the Steam window for a message.".into());
     }
     started();
-    if ours && cfg!(windows) {
-        close_steam_when_idle(exe);
+    // CS2 only: once Valve reports the game as running, remove the browser
+    // helpers from the Steam instance BLACKSITE launched. An already-running
+    // user Steam session is never modified. This is best-effort because Steam
+    // may recreate CEF helpers; the report records whether it did.
+    #[cfg(windows)]
+    if ours && app_id.to_string() == "730" {
+        if std::env::var_os("BLACKSITE_KEEP_STEAMWEBHELPER").is_some() {
+            tracing::info!("CS2 headless Steam trim disabled by BLACKSITE_KEEP_STEAMWEBHELPER");
+        } else if let Some(child) = launched_steam.as_ref().map(OwnedSteamProcess::child).filter(|child| {
+            win::reg_dword(ACTIVE, "pid") == Some(child.id()) && win::is_steam_process(child.id())
+        }) {
+            let report = crate::steam_process::trim_webhelpers_and_measure(child.id(), child.as_raw_handle());
+            const MIB: u64 = 1024 * 1024;
+            tracing::info!(
+                "CS2 headless Steam trim: stopped {} webhelpers, {} remain; measured {} processes ({} inaccessible); private working set {}, private commit {:.1} MiB, working set {:.1} MiB (Steam runtime + BLACKSITE, CS2 excluded)",
+                report.terminated_webhelpers,
+                report.remaining_webhelpers,
+                report.measured_processes,
+                report.inaccessible_processes,
+                report.private_working_set_bytes
+                    .map(|bytes| format!("{:.1} MiB", bytes as f64 / MIB as f64))
+                    .unwrap_or_else(|| "unavailable".into()),
+                report.private_commit_bytes as f64 / MIB as f64,
+                report.working_set_bytes as f64 / MIB as f64,
+            );
+            if report.inaccessible_processes > 0 {
+                tracing::warn!(
+                    "CS2 memory total is incomplete: Windows denied memory queries for {} Steam/BLACKSITE processes",
+                    report.inaccessible_processes,
+                );
+            }
+            match report.private_working_set_bytes {
+                Some(bytes) if report.inaccessible_processes == 0 && bytes > 150 * MIB => {
+                    tracing::warn!(
+                        "CS2 background RAM budget exceeded: {:.1} MiB private working set; target is 150 MiB",
+                        bytes as f64 / MIB as f64,
+                    );
+                }
+                Some(_) if report.inaccessible_processes == 0 => {
+                    tracing::info!("CS2 background RAM budget is currently within 150 MiB private working set");
+                }
+                _ => tracing::warn!("CS2 background RAM budget could not be fully verified from accessible process counters"),
+            }
+        } else {
+            tracing::warn!("CS2 headless Steam trim skipped: the active Steam PID no longer matches the process handle launched by BLACKSITE");
+        }
+    }
+    // Drop hands our Child handle to the idle watcher before waiting for the
+    // game to exit. The same guard also runs on every error path above.
+    if ours {
+        if launched_steam.is_some() {
+            drop(launched_steam.take());
+        } else {
+            tracing::warn!("Steam was launched here but its process handle is no longer available; delayed shutdown skipped");
+        }
     }
     while app_running(app_id) {
         std::thread::sleep(Duration::from_secs(2));
@@ -1174,27 +1316,41 @@ impl Idle {
     }
 }
 
-/// In the background: close the Steam running now once no game has run for a
-/// while. `-shutdown` lets it finish its cloud sync first, like its own Exit.
-fn close_steam_when_idle(exe: PathBuf) {
-    let steam = || win::reg_dword(ACTIVE, "pid").filter(|_| steam_running());
-    let Some(pid) = steam() else { return };
+/// Whether the process handle we spawned is still the Steam instance
+/// registered as active. A recycled PID or a player-restarted client is not ours.
+fn launched_steam_is_running(child: &mut Child) -> bool {
+    let pid = child.id();
+    matches!(child.try_wait(), Ok(None))
+        && win::reg_dword(ACTIVE, "pid") == Some(pid)
+        && win::is_steam_process(pid)
+}
+
+/// In the background: close only the Steam process BLACKSITE actually
+/// launched once no game has run for a while. The Child handle remains alive
+/// in this thread, so PID reuse cannot redirect the delayed shutdown.
+fn close_steam_when_idle(exe: PathBuf, mut child: Child) {
+    if !launched_steam_is_running(&mut child) {
+        return;
+    }
     if std::mem::replace(&mut OUR_STEAM.lock().unwrap().watched, true) {
         return;
     }
     std::thread::spawn(move || {
         let mut idle = Idle::default();
-        // Closed or restarted by the player: it's theirs now.
-        while steam() == Some(pid) {
+        // If the original process exits or the player restarts Steam, this
+        // watcher stops instead of acting on the new process.
+        while launched_steam_is_running(&mut child) {
             let playing = win::reg_dword("Software\\Valve\\Steam", "RunningAppID").unwrap_or(0) != 0;
             let mut s = OUR_STEAM.lock().unwrap();
             if idle.over(playing || s.launches > 0, Instant::now()) {
-                if CLOSE_STEAM.load(std::sync::atomic::Ordering::Relaxed) {
+                if CLOSE_STEAM.load(std::sync::atomic::Ordering::Relaxed)
+                    && launched_steam_is_running(&mut child)
+                {
                     s.closing = true;
                     drop(s);
                     tracing::info!("the game closed: closing the official Steam client started for it");
                     let _ = quiet(Command::new(&exe).arg("-shutdown")).spawn();
-                    wait_until(Duration::from_secs(60), || !steam_running());
+                    wait_until(Duration::from_secs(60), || !launched_steam_is_running(&mut child));
                 }
                 break;
             }
@@ -1207,16 +1363,21 @@ fn close_steam_when_idle(exe: PathBuf) {
     });
 }
 
-fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<(), String> {
+fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<OwnedSteamProcess, String> {
     match auto_login(steam_id, offline) {
         Some(account) => tracing::info!("starting the official Steam client in the background, signed in as {account}"),
         None => tracing::info!("starting the official Steam client in the background (it doesn't remember this account)"),
     }
-    quiet(Command::new(exe).arg("-silent")).spawn().map_err(|e| format!("Couldn't start Steam: {e}"))?;
-    if !wait_until(Duration::from_secs(90), steam_running) {
-        return Err("Steam didn't start. Open Steam yourself, then press Play again.".into());
+    let child = quiet(Command::new(exe).arg("-silent")).spawn().map_err(|e| format!("Couldn't start Steam: {e}"))?;
+    // Create the guard immediately after spawn. If readiness times out, Drop
+    // still transfers the process handle to the safe, identity-checked watcher.
+    let mut process = OwnedSteamProcess::new(exe.to_path_buf(), child);
+    // Do not accept an unrelated Steam session as proof that this spawn
+    // succeeded. The active Steam PID must match this exact Child handle.
+    if !wait_until(Duration::from_secs(90), || launched_steam_is_running(process.child_mut())) {
+        return Err("The Steam process started by BLACKSITE didn't become the active Steam client. Open Steam yourself, then press Play again.".into());
     }
-    Ok(())
+    Ok(process)
 }
 
 /// Steam's output isn't ours to show.
@@ -1769,6 +1930,57 @@ mod tests {
     use super::*;
 
     #[test]
+    fn steam_started_by_blacksite_is_owned() {
+        assert!(SteamSessionOwnership::at_entry(false).is_ours());
+    }
+
+    #[test]
+    fn a_preexisting_steam_session_stays_external_until_blacksite_restarts_it() {
+        let mut ownership = SteamSessionOwnership::at_entry(true);
+        assert!(!ownership.is_ours());
+        ownership.restarted_by_blacksite();
+        assert!(ownership.is_ours());
+    }
+
+    #[test]
+    fn a_preexisting_signed_in_steam_session_is_not_owned() {
+        let ownership = SteamSessionOwnership::at_entry(true);
+        assert!(!ownership.is_ours());
+    }
+
+    #[test]
+    fn owned_steam_guard_keeps_the_spawned_process_identity() {
+        #[cfg(windows)]
+        let mut child = Command::new("cmd").args(["/C", "exit", "0"]).spawn().unwrap();
+        #[cfg(unix)]
+        let mut child = Command::new("sh").args(["-c", "exit 0"]).spawn().unwrap();
+        let pid = child.id();
+        let _ = child.wait();
+        let owned = OwnedSteamProcess::new(PathBuf::from("steam.exe"), child);
+        assert_eq!(owned.child().id(), pid);
+    }
+
+    #[test]
+    fn detaching_owned_steam_leaves_the_process_running_for_manual_sign_in() {
+        #[cfg(windows)]
+        let child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).spawn().unwrap();
+        #[cfg(unix)]
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+
+        let pid = child.id();
+        let owned = OwnedSteamProcess::new(PathBuf::from("steam.exe"), child);
+        let mut detached = owned.detach();
+
+        assert_eq!(detached.id(), pid);
+        assert!(
+            matches!(detached.try_wait(), Ok(None)),
+            "detached Steam process must stay alive for manual sign-in"
+        );
+        detached.kill().unwrap();
+        detached.wait().unwrap();
+    }
+
+    #[test]
     fn steam_closes_only_after_no_game_has_run_for_a_while() {
         let (t0, s) = (Instant::now(), Duration::from_secs);
         let mut idle = Idle::default();
@@ -1961,6 +2173,14 @@ mod tests {
         std::fs::create_dir_all(dir.join("bin")).unwrap();
         // VAC comes from the store category.
         assert_eq!(anti_cheat(&app(vec![8], "game.exe"), &dir).as_deref(), Some("Valve Anti-Cheat"));
+        // CS2 must stay on official Steam even if its category metadata is absent.
+        let mut cs2 = app(vec![], "cs2.exe");
+        cs2.app_id = 730;
+        assert_eq!(anti_cheat(&cs2, &dir).as_deref(), Some("Valve Anti-Cheat (Counter-Strike 2)"));
+        assert_eq!(
+            mode(&cs2, &dir, None),
+            LaunchMode::OfficialSteam { anti_cheat: "Valve Anti-Cheat (Counter-Strike 2)".into() }
+        );
         // Clean folder: none.
         assert_eq!(anti_cheat(&app(vec![2, 22], "game.exe"), &dir), None);
         // Launch option through EAC's bootstrapper.

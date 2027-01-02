@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 /// The theme new users get.
-pub const DEFAULT_ID: &str = "steaminrust";
+pub const DEFAULT_ID: &str = "blacksite";
+pub const LEGACY_ID: &str = "steaminrust";
 
 /// The built-in theme laid out and colored like the official client.
 pub const CLIENT_ID: &str = "client";
@@ -28,7 +29,15 @@ struct Builtin {
 }
 
 const BUILTINS: &[Builtin] = &[
-    Builtin { id: "steaminrust", files: &[("theme.toml", include_bytes!("../themes/steaminrust/theme.toml"))] },
+    Builtin {
+        id: DEFAULT_ID,
+        files: &[
+            ("theme.toml", include_bytes!("../themes/blacksite/theme.toml")),
+            ("images/mark.svg", include_bytes!("../themes/blacksite/images/mark.svg")),
+            ("preview.svg", include_bytes!("../themes/blacksite/preview.svg")),
+        ],
+    },
+    Builtin { id: LEGACY_ID, files: &[("theme.toml", include_bytes!("../themes/steaminrust/theme.toml"))] },
     Builtin { id: CLIENT_ID, files: &[("theme.toml", include_bytes!("../themes/client/theme.toml"))] },
 ];
 
@@ -45,10 +54,9 @@ fn builtin_text(id: &str) -> Option<&'static str> {
 fn resolved_table(id: &str, depth: usize) -> Result<toml::Table, String> {
     let text = builtin_text(id).ok_or_else(|| format!("no built-in theme {id:?}"))?;
     let own: toml::Table = toml::from_str(text).map_err(|e| format!("built-in theme {id}: {e}"))?;
-    if id == DEFAULT_ID {
+    let Some(parent) = own.get("extends").and_then(|v| v.as_str()).map(str::to_owned) else {
         return Ok(own);
-    }
-    let parent = own.get("extends").and_then(|v| v.as_str()).unwrap_or(DEFAULT_ID).to_string();
+    };
     if depth > 8 || parent == id {
         return Err(format!("theme {id:?} extends itself"));
     }
@@ -77,7 +85,7 @@ fn builtin_assets(id: &str) -> Assets {
     Assets(Some(Arc::new(map)))
 }
 
-/// The default theme ("SteamInRust").
+/// The default theme ("BLACKSITE — True Dark").
 pub fn default_theme() -> Theme {
     static DEFAULT: OnceLock<Theme> = OnceLock::new();
     DEFAULT.get_or_init(|| builtin(DEFAULT_ID).expect("the default theme is built in and valid")).clone()
@@ -114,7 +122,8 @@ pub fn builtins() -> Vec<Theme> {
 /// it names (see [`load_dir`]).
 pub fn parse(text: &str) -> Result<Theme, String> {
     let own: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
-    let parent = own.get("extends").and_then(|v| v.as_str()).unwrap_or(DEFAULT_ID).to_string();
+    let fallback = if own.get("id").and_then(|v| v.as_str()) == Some(LEGACY_ID) { LEGACY_ID } else { DEFAULT_ID };
+    let parent = own.get("extends").and_then(|v| v.as_str()).unwrap_or(fallback).to_string();
     for key in ["id", "name"] {
         if !own.get(key).is_some_and(|v| v.as_str().is_some_and(|s| !s.trim().is_empty())) {
             return Err(format!("a theme needs its own `{key}`"));
@@ -328,7 +337,7 @@ impl LegacyTheme {
     /// The theme package that matches, keeping the user's changes.
     pub fn to_choice(&self) -> ThemeChoice {
         let id = match self.name.as_str() {
-            "SteamInRust" | "Midnight" | "Aurora" | "Classic" | "OLED" | "Daylight" => DEFAULT_ID,
+            "SteamInRust" | "Midnight" | "Aurora" | "Classic" | "OLED" | "Daylight" => LEGACY_ID,
             _ => DEFAULT_ID,
         };
         let mut t = resolve(&ThemeChoice { id: id.into(), ..Default::default() });
@@ -436,6 +445,15 @@ mod tests {
     }
 
     #[test]
+    fn blacksite_is_the_default_and_original_theme_stays_available() {
+        let blacksite = builtin(DEFAULT_ID).unwrap();
+        let original = builtin(LEGACY_ID).unwrap();
+        assert_eq!(blacksite.name, "BLACKSITE — True Dark");
+        assert_eq!(original.id, LEGACY_ID);
+        assert_ne!(blacksite.bg, original.bg);
+    }
+
+    #[test]
     fn every_builtin_round_trips_through_its_file() {
         for t in builtins() {
             let text = to_toml(&t);
@@ -524,8 +542,8 @@ mod tests {
         assert_eq!(back.radius_small, 4);
         assert_eq!(choice.areas, None);
         // Saved settings from before theme packages fall back to the default theme.
-        let old = LegacyTheme { name: "Aurora".into(), accent: builtin(DEFAULT_ID).unwrap().accent, accent_2: Color32::TRANSPARENT, radius: 0 };
-        assert_eq!(old.to_choice(), ThemeChoice { id: DEFAULT_ID.into(), ..Default::default() });
+        let old = LegacyTheme { name: "Aurora".into(), accent: builtin(LEGACY_ID).unwrap().accent, accent_2: Color32::TRANSPARENT, radius: 0 };
+        assert_eq!(old.to_choice(), ThemeChoice { id: LEGACY_ID.into(), ..Default::default() });
     }
 }
 
@@ -535,9 +553,13 @@ mod area_tests {
     use crate::theme::{Area, Arrangement};
 
     #[test]
-    fn only_the_client_theme_is_laid_out_like_the_client() {
+    fn steam_like_themes_use_client_areas_and_legacy_keeps_app_areas() {
         for t in builtins() {
-            let want = if t.id == CLIENT_ID { Arrangement::Client } else { Arrangement::App };
+            let want = match t.id.as_str() {
+                DEFAULT_ID | CLIENT_ID => Arrangement::Client,
+                LEGACY_ID => Arrangement::App,
+                other => panic!("unexpected built-in theme id: {other}"),
+            };
             assert_eq!(t.layout.areas, Areas::all(want), "{}", t.id);
         }
     }
@@ -565,7 +587,10 @@ mod area_tests {
     fn settings_saved_before_areas_still_load() {
         let old: ThemeChoice = toml::from_str("id = \"classic\"\nradius = 6\n").unwrap();
         assert_eq!(old.areas, None);
-        assert_eq!(resolve(&old).layout.areas, Areas::default());
+        let resolved = resolve(&old);
+        assert_eq!(resolved.id, DEFAULT_ID);
+        assert_eq!(resolved.layout.areas, Areas::all(Arrangement::Client));
+        assert_eq!(resolved.radius, 6);
     }
 
     #[test]

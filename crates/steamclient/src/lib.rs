@@ -37,7 +37,8 @@ mod ipc;
 mod jingle;
 pub mod launcher;
 mod lobby;
-pub mod overlay;
+// Keep screenshot IPC helpers, but do not start the in-game overlay.
+mod overlay;
 mod p2p;
 mod pack;
 mod pseudotcp;
@@ -149,14 +150,9 @@ fn create_interface(version: usize, err: usize) -> usize {
     if !p.is_null() {
         // Load the session now so GetAppID and friends are right from the start.
         if state::ensure_session() {
-            // Draw the Shift+Tab overlay inside the game (see overlay/).
-            // Not under Wine (Steam Play on a Mac): its Direct3D hooks
-            // aren't safe on Wine's graphics layers.
-            if !win::is_wine() || std::env::var_os("STEAMINRUST_OVERLAY").is_some_and(|v| v == "1") {
-                overlay::start();
-            } else {
-                log!("steamclient: running under Wine, no in-game overlay");
-            }
+            // BLACKSITE's headless client deliberately does not inject D3D hooks
+            // or start an in-game overlay. The private overlay module remains
+            // only for Steam screenshot IPC callbacks.
         }
     }
     p as usize

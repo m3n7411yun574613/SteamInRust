@@ -7,7 +7,7 @@
   <a href="#screenshots"><b>Screenshots</b></a> ·
   <a href="#performance"><b>Benchmarks</b></a> ·
   <a href="#build-from-source"><b>Build</b></a> ·
-  <a href="docs/parity.md"><b>Parity</b></a> ·
+  <a href="docs/parity.md"><b>Parity</b></a> ·\n  <a href="docs/blacksite-design-system.md"><b>BLACKSITE Design</b></a> ·
   <a href="https://boosty.to/32tq"><b>Support</b></a> ·
   <a href="README.ru.md"><b>Русский</b></a>
 </p>
@@ -24,6 +24,8 @@
 </p>
 
 # SteamInRust
+
+> **BLACKSITE experimental branch:** Russian-first product docs and current validation status are available in [README.ru.md](README.ru.md), [BLACKSITE_STATUS.md](BLACKSITE_STATUS.md), [INSTALL.md](INSTALL.md), and [TESTING.md](TESTING.md). The CS2 headless path still requires the official Steam runtime for authentication, Steamworks and VAC.
 
 A native, unofficial Steam desktop client written in Rust with [egui](https://github.com/emilk/egui). No Chromium, no `steamwebhelper.exe` swarm—one GPU-rendered process that talks directly to Steam's servers.
 

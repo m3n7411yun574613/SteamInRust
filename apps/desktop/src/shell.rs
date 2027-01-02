@@ -271,6 +271,11 @@ fn global_search(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<A
     }
     let before = app.search.clone();
     let r = if tall { w::bar_search(ui, t, &mut app.search, t!("Search"), width) } else { w::search(ui, t, &mut app.search, t!("Search"), width) };
+    let focus_id = egui::Id::new("blacksite-search-focus");
+    if ui.ctx().data(|d| d.get_temp::<bool>(focus_id)).unwrap_or(false) {
+        ui.ctx().memory_mut(|m| m.request_focus(r.id));
+        ui.ctx().data_mut(|d| d.insert_temp(focus_id, false));
+    }
     if app.search != before {
         // New text, new results: start from the top again.
         app.search_sel = None;
@@ -341,6 +346,12 @@ fn current_section(app: &SteamApp) -> String {
 /// always get what's left, spacing out as the window widens.
 fn top_bar(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
     let full = ui.max_rect();
+    // BLACKSITE Command Center entry point: reuse the existing global search
+    // and its result index rather than creating a second search subsystem.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
+        app.search_open = true;
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("blacksite-search-focus"), true));
+    }
     // Empty parts of the bar move the window (we draw our own title bar).
     crate::chrome::drag_area(ui, full, true);
     let wide = full.width() >= 1400.0;
@@ -766,7 +777,7 @@ fn help_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Actio
             actions.push(Action::Navigate { page: "support".into(), arg: None });
         }
         // Like Steam's "Check for Steam Client Updates…".
-        if w::menu_item(ui, t, icons::REFRESH, t!("Check for SteamInRust updates…")).clicked() {
+        if w::menu_item(ui, t, icons::REFRESH, t!("Check for BLACKSITE updates…")).clicked() {
             crate::updater::check(ui.ctx().clone(), true);
         }
         if w::menu_item(ui, t, icons::WARNING, t!("Report an issue…")).clicked() {
@@ -1102,13 +1113,17 @@ fn wallet_section(ui: &mut Ui, t: &Theme, pending: i64, currency: i32, actions: 
 /// The logo is the app's menu, like Steam's "Steam" menu. Only the logo,
 /// with no name beside it.
 fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
-    let (rect, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
-    // The theme's icon button look behind the logo.
+    // A compact brand lockup; the mark is still the clickable application menu.
+    let (rect, resp) = ui.allocate_exact_size(vec2(150.0, 42.0), Sense::click());
+    let mark = Rect::from_min_size(rect.left_top() + vec2(2.0, 7.0), vec2(28.0, 28.0));
     let c = &t.components.icon_button;
-    w::paint_box(ui, t, rect, c, &t.look(c, w::interact(ui, &resp, false)), 0.0);
-    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), vec2(26.0, 26.0))));
-    w::logo(&mut c, t, 26.0);
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("SteamInRust");
+    w::paint_box(ui, t, mark, c, &t.look(c, w::interact(ui, &resp, false)), 0.0);
+    let mut logo = ui.new_child(egui::UiBuilder::new().max_rect(mark.shrink(1.0)));
+    w::logo(&mut logo, t, 26.0);
+    let painter = ui.painter();
+    painter.text(rect.left_top() + vec2(39.0, 15.0), Align2::LEFT_CENTER, "BLACKSITE", t.typography.body_m.font(), t.text);
+    painter.text(rect.left_top() + vec2(39.0, 29.0), Align2::LEFT_CENTER, "DIVISION 09", t.typography.caption.font(), t.text_dim);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.name.as_str());
     egui::Popup::menu(&resp).width(300.0).show(|ui| {
         let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();
         if item(ui, icons::GEAR, t!("Settings")) {
@@ -1136,38 +1151,104 @@ fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action
     });
 }
 
+/// Match a command against its visible name and short, local aliases.
+fn command_matches(label: &str, aliases: &[&str], query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    query.is_empty()
+        || label.to_lowercase().contains(&query)
+        || aliases.iter().any(|alias| alias.contains(&query))
+}
+
+#[cfg(test)]
+mod command_search_tests {
+    use super::command_matches;
+
+    #[test]
+    fn command_palette_matches_names_and_aliases() {
+        assert!(command_matches("Downloads", &["queue", "updates"], "queue"));
+        assert!(command_matches("Operations", &["diagnostics", "memory"], "MEM"));
+        assert!(command_matches("Library", &["games", "installed"], "lib"));
+        assert!(!command_matches("Store", &["shop"], "memory"));
+        assert!(command_matches("Store", &["shop"], ""));
+    }
+}
+
 /// One search box for everything: your games, your friends, and the store.
 fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &Theme, actions: &mut Vec<Action>) {
-    let q = app.search.trim().to_lowercase();
-    // Store games matching it, asked once typing pauses (the store's own
-    // data and content filter).
-    let query = app.search.trim().to_string();
+    // Prefixing a query with `>` switches the existing global search into
+    // a local command palette. It deliberately skips store suggestions and
+    // network work, so command lookup stays instant and cheap.
+    let command_mode = app.search.trim_start().starts_with('>');
+    let q = if command_mode {
+        app.search.trim_start().trim_start_matches('>').trim().to_lowercase()
+    } else {
+        app.search.trim().to_lowercase()
+    };
+    let query = if command_mode { String::new() } else { app.search.trim().to_string() };
     let now = ctx.input(|i| i.time);
-    let (games, loading) = {
+    let (games, loading) = if command_mode {
+        (Vec::new(), false)
+    } else {
         let env = extensions::Env { state: &app.state, local: &app.local, theme: &app.prefs.theme, zoom: app.prefs.zoom, client: &app.client, actions: &mut *actions };
         app.registry
             .with_ext::<crate::builtin::store::Store, _>("store", env, |st, cx| (st.suggestions_for(cx, &query, now).unwrap_or_default(), st.suggestions_loading(&query)))
             .unwrap_or_default()
     };
-    // The rows, in sections: (section title, icon, label, a store game, what a click does).
+    // A row carries its section, icon, label, optional store item and action.
     let mut rows: Vec<(&'static str, &'static str, String, Option<store::Item>, Action)> = Vec::new();
-    for e in crate::builtin::entries(&app.state, &app.local).into_iter().filter(|e| e.name.to_lowercase().contains(&q)).take(5) {
-        rows.push((t!("Your games"), icons::CONTROLLER, e.name.to_string(), None, Action::Navigate { page: "library".into(), arg: Some(e.app_id.to_string()) }));
+    let nothing_here;
+    if command_mode {
+        let commands = [
+            (t!("Library"), icons::BOOKS, "library", &["games", "installed", "collection"][..]),
+            (t!("Downloads"), icons::DOWNLOAD, "downloads", &["queue", "install", "updates"][..]),
+            (t!("Operations"), icons::CHART_BAR, "operations", &["diagnostics", "performance", "memory", "stats"][..]),
+            (t!("Store"), icons::STORE, "store", &["shop", "market"][..]),
+            (t!("Community"), icons::USERS_THREE, crate::builtin::community_home::PAGE, &["hub", "groups"][..]),
+            (t!("Profile"), icons::USER_CIRCLE, "profile", &["account", "me"][..]),
+            (t!("Settings"), icons::GEAR, "settings", &["preferences", "config", "options"][..]),
+            (t!("Inventory"), icons::BACKPACK, "inventory", &["items", "skins"][..]),
+            (t!("Screenshots"), icons::IMAGE, crate::builtin::screenshots::PAGE, &["captures", "images"][..]),
+            (t!("Support"), icons::INFO, "support", &["help", "faq"][..]),
+            (t!("Workshop"), icons::WRENCH, "workshop", &["mods", "addons"][..]),
+            (t!("Broadcast"), icons::PLAY, "broadcast", &["stream", "live"][..]),
+            (t!("Plugins"), icons::PLUGS, "settings", &["extensions"][..]),
+        ];
+        for (label, icon, page, aliases) in commands {
+            if command_matches(&label, aliases, &q) {
+                let arg = (page == "settings" && label == t!("Plugins")).then(|| "plugins".to_string());
+                rows.push(("Commands", icon, label.to_string(), None, Action::Navigate { page: page.into(), arg }));
+            }
+        }
+        nothing_here = rows.is_empty();
+    } else {
+        for e in crate::builtin::entries(&app.state, &app.local).into_iter().filter(|e| e.name.to_lowercase().contains(&q)).take(5) {
+            rows.push((t!("Your games"), icons::CONTROLLER, e.name.to_string(), None, Action::Navigate { page: "library".into(), arg: Some(e.app_id.to_string()) }));
+        }
+        for p in app.state.friend_list().into_iter().filter(|p| p.name.to_lowercase().contains(&q)).take(4) {
+            rows.push((t!("Friends"), icons::USER, p.name.clone(), None, Action::OpenChat(p.steam_id)));
+        }
+        nothing_here = rows.is_empty() && games.is_empty() && !loading;
+        for g in games.into_iter().take(5) {
+            let open = Action::Navigate { page: "store".into(), arg: Some(format!("app:{}", g.app_id)) };
+            rows.push((t!("Store"), icons::STORE, g.name.clone(), Some(g), open));
+        }
+        rows.push((t!("Store"), icons::SEARCH, t!("Search the store for “{q}”", q = app.search.trim()).to_string(), None, Action::Navigate { page: "store".into(), arg: Some(format!("search:{}", app.search.trim())) }));
     }
-    for p in app.state.friend_list().into_iter().filter(|p| p.name.to_lowercase().contains(&q)).take(4) {
-        rows.push((t!("Friends"), icons::USER, p.name.clone(), None, Action::OpenChat(p.steam_id)));
-    }
-    let nothing_here = rows.is_empty() && games.is_empty() && !loading;
-    for g in games.into_iter().take(5) {
-        let open = Action::Navigate { page: "store".into(), arg: Some(format!("app:{}", g.app_id)) };
-        rows.push((t!("Store"), icons::STORE, g.name.clone(), Some(g), open));
-    }
-    rows.push((t!("Store"), icons::SEARCH, t!("Search the store for “{q}”", q = app.search.trim()).to_string(), None, Action::Navigate { page: "store".into(), arg: Some(format!("search:{}", app.search.trim())) }));
     // The arrow keys move a selection through the rows; Enter opens it.
-    if app.search_sel.is_some_and(|i| i >= rows.len()) {
+    if rows.is_empty() {
+        app.search_sel = None;
+    } else if app.search_sel.is_some_and(|i| i >= rows.len()) {
         app.search_sel = Some(rows.len() - 1);
     }
-    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| app.search_sel.or(Some(rows.len() - 1)));
+    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| {
+        app.search_sel.or_else(|| {
+            if command_mode {
+                (!rows.is_empty()).then_some(0)
+            } else {
+                rows.len().checked_sub(1)
+            }
+        })
+    });
     let pad = t.padding_of(&t.components.menu_item).x;
     let area = egui::Area::new(egui::Id::unique("global-search"))
         .order(egui::Order::Foreground)
@@ -1178,6 +1259,12 @@ fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &The
                 let wide = if rows.iter().any(|r| r.3.is_some()) { t.dense(420.0) } else { 320.0 };
                 ui.set_width(anchor.width().max(wide).min(ctx.content_rect().right() - anchor.left() - 16.0).max(240.0));
                 ui.spacing_mut().item_spacing.y = 0.0;
+                if rows.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.add_space(pad - 6.0);
+                        ui.label(w::body_s(t, if command_mode { t!("No matching commands") } else { t!("No results") }, t.text_faint));
+                    });
+                }
                 let mut section = "";
                 for (i, (title, icon, label, game, _)) in rows.iter().enumerate() {
                     if *title != section {
@@ -1890,9 +1977,9 @@ pub fn new_look_prompt(app: &mut SteamApp, ctx: &egui::Context, actions: &mut Ve
     let mut answer: Option<bool> = None;
     crate::client_look::modal(&t, egui::Id::unique("new-look")).show(ctx, |ui| {
         ui.set_width(560.0);
-        crate::client_look::title(ui, &t, w::heading_m(&t, t!("A new look for SteamInRust"), t.text));
+        crate::client_look::title(ui, &t, w::heading_m(&t, t!("A new look for BLACKSITE"), t.text));
         ui.add_space(4.0);
-        ui.add(egui::Label::new(w::body_m(&t, t!("SteamInRust has a fresh design. Want to try it? You can switch back any time in Settings → Appearance."), t.text_dim)).wrap());
+        ui.add(egui::Label::new(w::body_m(&t, t!("BLACKSITE has a fresh design. Want to try it? You can switch back any time in Settings → Appearance."), t.text_dim)).wrap());
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;

@@ -32,7 +32,7 @@ pub(super) const SECTIONS: [Option<(Section, &str, &str)>; 24] = [
     Some((Section::Downloads, "Downloads", icons::DOWNLOAD)),
     Some((Section::Folders, "Storage", icons::DRIVE)),
     Some((Section::Cloud, "Cloud", icons::CLOUD_CHECK)),
-    Some((Section::Overlay, "In game", icons::PLAY_CIRCLE)),
+    Some((Section::Screenshots, "Screenshots", icons::GRID)),
     Some((Section::Accessibility, "Accessibility", icons::PERSON)),
     None,
     Some((Section::Controller, "Controller", icons::CONTROLLER)),

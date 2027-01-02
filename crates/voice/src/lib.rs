@@ -15,6 +15,7 @@
 
 pub mod audio;
 pub mod codec;
+mod denoise;
 pub mod engine;
 pub mod link;
 pub mod mix;

@@ -36,7 +36,7 @@ enum Section {
     Compatibility,
     Folders,
     Cloud,
-    Overlay,
+    Screenshots,
     Controller,
     Accessibility,
     Plugins,
@@ -62,7 +62,7 @@ const SECTIONS: [Option<(Section, &str)>; 23] = [
     Some((Section::Compatibility, "Compatibility")),
     Some((Section::Folders, "Storage")),
     Some((Section::Cloud, "Cloud")),
-    Some((Section::Overlay, "In game")),
+    Some((Section::Screenshots, "Screenshots")),
     Some((Section::Controller, "Controller")),
     Some((Section::Accessibility, "Accessibility")),
     None,
@@ -176,7 +176,7 @@ impl Extension for Settings {
             Some("privacy") => self.section = Section::Privacy,
             Some("appearance") => self.section = Section::Appearance,
             Some("about") => self.section = Section::About,
-            Some("ingame") => self.section = Section::Overlay,
+            Some("ingame") | Some("screenshots") => self.section = Section::Screenshots,
             Some("wallet") => self.section = Section::Wallet,
             Some("store") => self.section = Section::Store,
             Some("notifications") => self.section = Section::Notifications,
@@ -278,7 +278,7 @@ impl Extension for Settings {
                     Section::Store => group(ui, &t, t!("Store Preferences"), |ui| {
                         ctx.settings_for("store", ui);
                     }),
-                    Section::Overlay => overlay(ui, &t, ctx, &self.flags),
+                    Section::Screenshots => screenshots(ui, &t, &self.flags),
                     Section::Controller => controller_section(ui, &t, &self.controller_fw),
                     Section::Folders => {
                         folders(ui, &t, ctx);
@@ -1301,48 +1301,8 @@ fn interface(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags, handler
     *flags.lock().unwrap() = f;
 }
 
-fn overlay(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags) {
+fn screenshots(ui: &mut Ui, t: &Theme, flags: &SharedFlags) {
     let mut f = flags.lock().unwrap().clone();
-    group(ui, t, t!("In-game overlay"), |ui| {
-        ui.add(egui::Label::new(w::body_m(
-            t,
-            t!("While a game you started from SteamInRust is running, press the shortcut to open the overlay: friends, chat, achievements, guides, notes and more. In most Windows games (Direct3D 11) it's drawn inside the game, so it works in exclusive fullscreen too. Other games get it as a window over the game."),
-            t.text_dim,
-        )).wrap());
-        ui.add_space(t.spacing.md);
-        let capturing = capturing(ui, "overlay");
-        let shown = if capturing { t!("Press the keys…").to_string() } else { hotkey_label(&f.overlay_hotkey) };
-        row(
-            ui,
-            t,
-            t!("Open the overlay"),
-            t!("Works inside the game. Shift+Tab is Steam's; pick another if the game uses it."),
-            |ui| {
-                ui.add(egui::Label::new(w::heading_s(t, &shown, if capturing { t.text_faint } else { t.text })));
-            },
-            |ui| {
-                let label = if capturing { t!("Cancel") } else { t!("Change") };
-                if secondary(ui, t, label) {
-                    set_capturing(ui, "overlay", !capturing);
-                }
-            },
-        );
-        if capturing {
-            match capture(ui) {
-                Some(hotkey) => {
-                    f.overlay_hotkey = hotkey.into_string();
-                    set_capturing(ui, "overlay", false);
-                }
-                // Escape gives up.
-                None if ui.input(|i| i.key_pressed(egui::Key::Escape)) => set_capturing(ui, "overlay", false),
-                None => {}
-            }
-        }
-        ui.add_space(t.spacing.md);
-        if w::button(ui, t, Some(icons::EYE), t!("Preview overlay"), w::Kind::Secondary, w::Size::Md).clicked() {
-            ctx.act(Action::ToggleOverlay);
-        }
-    });
     group(ui, t, t!("Screenshots"), |ui| {
         ui.add(egui::Label::new(w::body_m(
             t,

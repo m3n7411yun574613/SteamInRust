@@ -88,13 +88,15 @@ pub struct VoiceSettings {
     pub push_to_talk: bool,
     /// The key's name (see `voice::ptt::KEYS`).
     pub push_to_talk_key: String,
+    /// Run local RNNoise processing on outgoing microphone audio. Off by default.
+    pub noise_suppression: bool,
     /// Volume per person, when it isn't the normal 1.0.
     pub people: HashMap<SteamId, f32>,
 }
 
 impl Default for VoiceSettings {
     fn default() -> Self {
-        Self { input: None, output: None, input_volume: 1.0, output_volume: 1.0, push_to_talk: false, push_to_talk_key: "Mouse4".into(), people: HashMap::new() }
+        Self { input: None, output: None, input_volume: 1.0, output_volume: 1.0, push_to_talk: false, push_to_talk_key: "Mouse4".into(), noise_suppression: false, people: HashMap::new() }
     }
 }
 
@@ -161,6 +163,24 @@ mod tests {
         s.set_volume(1, 9.0);
         s.set_volume(2, -1.0);
         assert_eq!((s.volume_of(1), s.volume_of(2)), (4.0, 0.0));
+    }
+
+    #[test]
+    fn noise_suppression_defaults_to_off_for_new_and_legacy_settings() {
+        let fresh = serde_json::to_value(VoiceSettings::default()).unwrap();
+        assert_eq!(
+            fresh.get("noise_suppression"),
+            Some(&serde_json::Value::Bool(false)),
+            "new profiles must not enable CPU-heavy microphone processing implicitly",
+        );
+
+        let legacy: VoiceSettings = serde_json::from_str(r#"{"push_to_talk":true}"#).unwrap();
+        let persisted = serde_json::to_value(legacy).unwrap();
+        assert_eq!(
+            persisted.get("noise_suppression"),
+            Some(&serde_json::Value::Bool(false)),
+            "older profiles must remain compatible and default to disabled",
+        );
     }
 
     #[test]

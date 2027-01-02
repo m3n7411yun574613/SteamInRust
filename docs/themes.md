@@ -8,12 +8,11 @@ is on, how dense things are). This page is everything you need to make one.
 The built-in themes are made the same way, and these are good to read next
 to this page:
 
+- [`crates/ui/themes/blacksite/theme.toml`](../crates/ui/themes/blacksite/theme.toml)
+  is **BLACKSITE / Division 09**, the default in this fork. It extends the
+  original SteamInRust theme and defines the fork's visual identity.
 - [`crates/ui/themes/steaminrust/theme.toml`](../crates/ui/themes/steaminrust/theme.toml)
-  is **SteamInRust**, the default. It's written out in full: every other
-  theme falls back to its values.
-- [`crates/ui/themes/classic/theme.toml`](../crates/ui/themes/classic/theme.toml)
-  is **Classic**, the app's look before the redesign. Aurora, Blue, OLED and
-  Daylight (in the same folder) are Classic in other colors.
+  is the original **SteamInRust** appearance, kept as a selectable legacy theme.
 - [`crates/ui/themes/client/theme.toml`](../crates/ui/themes/client/theme.toml)
   is **Steam-like**, laid out and colored like the official desktop client
   (see [`[layout.areas]`](#layoutareas-laid-out-like-the-official-client)).
@@ -82,14 +81,14 @@ name = "My Theme"
 author = "Your name"
 version = "1.0.0"          # your theme's own version
 preview = "preview.png"    # optional
-extends = "classic"        # optional: start from a built-in theme
+extends = "blacksite"       # optional: start from the fork's default theme
 
 [tokens]
 accent = "#FF7A45"
 ```
 
-`extends` takes a built-in theme's id: `steaminrust` (the default),
-`client`, `classic`, `aurora`, `blue`, `oled` or `daylight`.
+`extends` takes a built-in theme's id: `blacksite` (the default in this fork),
+`steaminrust` (the original look) or `client`.
 
 A theme written for a newer `format` than the app knows still loads, with a
 warning; fields the app doesn't know are skipped.
@@ -445,7 +444,8 @@ then `pressed` while clicked and `disabled` when it can't be used.
   draw it with `w::paint_box`; pages use widgets and theme values only
   (`docs/redesign.md`).
 - A new built-in theme is a folder under `crates/ui/themes/` added to
-  `BUILTINS` in `themes.rs`. The tests check every built-in loads without
+  `BUILTINS` in `themes.rs`. In this fork, `blacksite` is the default;
+  `steaminrust` remains available as the original appearance. The tests check every built-in loads without
   problems, survives being written out and read back, and draws the gallery.
 - Code that lays a page out like the official client asks
   `t.is_client(ui::theme::Area::…)` and measures in the client's own pixels

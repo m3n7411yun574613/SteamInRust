@@ -86,7 +86,7 @@ impl std::ops::DerefMut for Theme {
 }
 
 impl Default for Theme {
-    /// The default theme ("SteamInRust").
+    /// The default theme ("BLACKSITE / Division 09").
     fn default() -> Self {
         crate::themes::default_theme()
     }
