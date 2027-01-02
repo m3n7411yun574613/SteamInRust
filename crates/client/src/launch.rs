@@ -1106,6 +1106,10 @@ impl OwnedSteamProcess {
         self.child.as_ref().expect("owned Steam process handle is present")
     }
 
+    fn child_mut(&mut self) -> &mut Child {
+        self.child.as_mut().expect("owned Steam process handle is present")
+    }
+
     /// Detach without shutting down Steam so the player can sign in manually.
     fn detach(mut self) -> Child {
         self.child.take().expect("owned Steam process handle is present")
@@ -1368,8 +1372,10 @@ fn start_steam(exe: &Path, steam_id: u64, offline: bool) -> Result<OwnedSteamPro
     // Create the guard immediately after spawn. If readiness times out, Drop
     // still transfers the process handle to the safe, identity-checked watcher.
     let process = OwnedSteamProcess::new(exe.to_path_buf(), child);
-    if !wait_until(Duration::from_secs(90), steam_running) {
-        return Err("Steam didn't start. Open Steam yourself, then press Play again.".into());
+    // Do not accept an unrelated Steam session as proof that this spawn
+    // succeeded. The active Steam PID must match this exact Child handle.
+    if !wait_until(Duration::from_secs(90), || launched_steam_is_running(process.child_mut())) {
+        return Err("The Steam process started by BLACKSITE didn't become the active Steam client. Open Steam yourself, then press Play again.".into());
     }
     Ok(process)
 }
