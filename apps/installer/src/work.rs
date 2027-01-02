@@ -917,6 +917,24 @@ mod tests {
     }
 
     #[test]
+    fn safe_install_path_preserves_components_after_missing_directory() {
+        let dir = test_path("missing-parent-path");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let relative = Path::new("nested/deeper/payload.bin");
+        let actual = safe_install_path(&dir, relative).unwrap();
+        let expected = dir.canonicalize().unwrap().join(relative);
+
+        assert_eq!(
+            actual, expected,
+            "a missing parent must not truncate the remaining payload path"
+        );
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn replace_file_rejects_reparse_point_in_parent_directory() {
         let dir = test_path("reparse-parent");
         let outside = test_path("reparse-outside");
